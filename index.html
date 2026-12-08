@@ -545,7 +545,7 @@ function loadCard(m, extraPaid, hideSupply){
       '<div><span>'+esc(sp.person)+'</span><b>'+esc(m.person||'—')+'</b></div>'+
       '<div><span>'+esc(sp.extra)+'</span><b>'+esc(m.extra||'—')+'</b></div>'+
       '<div><span>السائق / السيارة</span><b>'+esc([m.driver,m.car].filter(Boolean).join(' · ')||'—')+'</b></div>'+
-      (typeof m.ibraya!=='undefined'? '<div><span>السائق أخذ إبراية</span><b>'+(m.ibraya?'أيوه':'لأ')+'</b></div>' : '')+
+      (typeof m.ibraya!=='undefined'? '<div><span>السائق أخذ إكرامية</span><b>'+(m.ibraya?'أيوه':'لأ')+'</b></div>' : '')+
       '<div><span>اسم المجموعة</span><b>'+esc(m.groupName||'')+'</b></div>'+
       '<div><span>نوع الشغل</span><b>'+esc(moveWork(m))+'</b></div>'+
       '<div><span>الوزن (كجم والطن)</span><b>'+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')</b></div>'+
@@ -666,7 +666,7 @@ function viewLoad(sid, presetGroup){
         '<div><label class="f" for="car" style="margin-top:0">رقم السيارة</label>'+
           '<input class="inp" id="car" placeholder="مثال: 4721 أ ب ج"></div>'+
       '</div>'+
-      '<button type="button" class="opt" id="ibrayaBtn" data-act="toggle-ibraya" style="margin-top:12px"><span class="tick">✓</span><span>السائق أخذ إبراية</span></button>'+
+      '<button type="button" class="opt" id="ibrayaBtn" data-act="toggle-ibraya" style="margin-top:12px"><span class="tick">✓</span><span>السائق أخذ إكرامية</span></button>'+
       (isKh
         ? '<div class="row2" style="margin-top:12px">'+
             '<div><label class="f" for="assocName" style="margin-top:0">اسم الجمعية</label>'+
@@ -822,7 +822,7 @@ function statementText(gid){
       if(m.extra) L.push(sp.extra+': '+m.extra);
       var drv=[m.driver,m.car].filter(Boolean).join(' · ');
       if(drv) L.push('السائق / السيارة: '+drv);
-      if(typeof m.ibraya!=='undefined') L.push('السائق أخذ إبراية: '+(m.ibraya?'أيوه':'لأ'));
+      if(typeof m.ibraya!=='undefined') L.push('السائق أخذ إكرامية: '+(m.ibraya?'أيوه':'لأ'));
       if(m.groupName) L.push('المجموعة: '+m.groupName);
       L.push('نوع الشغل: '+moveWork(m));
       L.push('الوزن: '+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')');
