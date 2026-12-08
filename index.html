@@ -302,9 +302,9 @@ var DB = load();
 
 /* ===== أنواع التوريد ===== */
 var SUPPLIES=[
-  {id:'khairat', label:'توريد جمعية وادي الخيرات', person:'اسم المزارع'},
-  {id:'gam3eyat', label:'توريد الجمعيات الزراعية', person:'اسم المستأجر'},
-  {id:'amlk', label:'توريد أراضي الملاك', person:'صاحب الأرض'}
+  {id:'khairat', label:'توريد جمعية وادي الخيرات', person:'اسم المزارع', extra:'اسم البطاقة'},
+  {id:'gam3eyat', label:'توريد الجمعيات الزراعية', person:'اسم المستأجر', extra:'اسم المنطقة'},
+  {id:'amlk', label:'توريد أراضي الملاك', person:'صاحب الأرض', extra:'اسم الأرض'}
 ];
 function supplyById(id){ for(var i=0;i<SUPPLIES.length;i++){ if(SUPPLIES[i].id===id) return SUPPLIES[i]; } return SUPPLIES[0]; }
 var WORKS=['كسر','نظافة','شحن'];
@@ -542,6 +542,7 @@ function loadCard(m, extraPaid, hideSupply){
     '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></div>'+
     '<div class="kv">'+
       '<div><span>'+esc(sp.person)+'</span><b>'+esc(m.person||'—')+'</b></div>'+
+      '<div><span>'+esc(sp.extra)+'</span><b>'+esc(m.extra||'—')+'</b></div>'+
       '<div><span>السائق / السيارة</span><b>'+esc([m.driver,m.car].filter(Boolean).join(' · ')||'—')+'</b></div>'+
       '<div><span>المجموعة / راس المجموعة</span><b>'+esc(m.groupName||'')+'</b></div>'+
       '<div><span>نوع الشغل</span><b>'+esc(moveWork(m))+'</b></div>'+
@@ -615,7 +616,7 @@ function rowHtml(preset,i){
     '<div class="row2" style="margin-top:10px">'+
       '<div><label class="f" style="margin-top:0">وزن المجموعة (كيلو)</label>'+
         '<input class="inp rowkg" inputmode="decimal" placeholder="0"><div class="conv rowton">0 طن</div></div>'+
-      '<div><label class="f" style="margin-top:0">السعر المتفق عليه <em>(مدخل مقطوع/مدد)</em></label>'+
+      '<div><label class="f" style="margin-top:0">السعر المتفق عليه <em>(مبلغ مقطوع/مدد)</em></label>'+
         '<input class="inp rowagreed" inputmode="decimal" placeholder="—"></div>'+
     '</div>'+
     '<div class="row2" style="margin-top:10px">'+
@@ -640,8 +641,12 @@ function viewLoad(sid, presetGroup){
       '<input class="inp" id="d" inputmode="numeric" value="'+isoToDisp(todayISO())+'" placeholder="يوم/شهر/سنة">'+
       '<div class="chips"><button type="button" class="chip" data-act="date-today">اليوم</button><button type="button" class="chip" data-act="date-yesterday">أمس</button></div>'+
 
-      '<label class="f" for="person" id="personLabel">'+sp.person+'</label>'+
-      '<input class="inp" id="person" placeholder="'+sp.person+'">'+
+      '<div class="row2" style="margin-top:12px">'+
+        '<div><label class="f" for="person" id="personLabel" style="margin-top:0">'+sp.person+'</label>'+
+          '<input class="inp" id="person" placeholder="'+sp.person+'"></div>'+
+        '<div><label class="f" for="extra" style="margin-top:0">'+sp.extra+'</label>'+
+          '<input class="inp" id="extra" placeholder="'+sp.extra+'"></div>'+
+      '</div>'+
 
       '<label class="f" for="driver">اسم السائق</label>'+
       '<input class="inp" id="driver" placeholder="اسم السائق">'+
@@ -655,7 +660,7 @@ function viewLoad(sid, presetGroup){
       }).join('')+'</div>'+
       '<div class="conv" id="workHint">'+esc(DEFAULT_WORK)+'</div>'+
 
-      '<div class="pricerow"><label class="f" for="pt">سعر الطن (جنيه)</label>'+
+      '<div class="pricerow"><label class="f" for="pt">سعر الطن (الفتة)</label>'+
         '<button type="button" class="chip" data-act="pin-price">ثبته</button></div>'+
       '<input class="inp" id="pt" inputmode="decimal" placeholder="0" value="'+pinned+'">'+
       '<div class="hint">لو ثبّتت السعر، هييجي معاك تلقائي في الحمولة الجاية.</div>'+
@@ -794,6 +799,7 @@ function statementText(gid){
       L.push('حركة '+(m.no||'—')+' — حمولة — '+isoToDisp(m.date));
       L.push('الجهة: '+sp.label);
       if(m.person) L.push(sp.person+': '+m.person);
+      if(m.extra) L.push(sp.extra+': '+m.extra);
       var drv=[m.driver,m.car].filter(Boolean).join(' · ');
       if(drv) L.push('السائق / السيارة: '+drv);
       if(m.groupName) L.push('المجموعة: '+m.groupName);
@@ -1112,6 +1118,7 @@ function saveLoad(){
   var driver=document.getElementById('driver').value.trim();
   var car=document.getElementById('car').value.trim();
   var person=document.getElementById('person').value.trim();
+  var extra=document.getElementById('extra').value.trim();
   var lastGid='';
   rows.forEach(function(r){
     var gid=r.gid;
@@ -1124,7 +1131,7 @@ function saveLoad(){
     DB.moves.push({
       id:uid(), no:nextNo(), loadId:loadId, groupId:gid, kind:'load', date:date,
       supply:sp.id, supplyLabel:sp.label,
-      person:person, driver:driver, car:car,
+      person:person, extra:extra, driver:driver, car:car,
       groupName:g?g.name:'',
       works:works, work:workLabel(works),
       kg:r.c.kg, pricePerTon:r.c.pt, agreed:r.c.agreed,
