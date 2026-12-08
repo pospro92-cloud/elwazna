@@ -70,6 +70,7 @@ main{flex:1;padding:4px 16px 120px}
   padding:10px 16px calc(12px + env(safe-area-inset-bottom));
 }
 .bottombar .inner{max-width:560px;margin:0 auto;display:flex;gap:10px}
+.bottombar .inner .btn{flex:1;padding:0 10px;white-space:nowrap;font-size:15px}
 .btn{
   display:flex;align-items:center;justify-content:center;gap:8px;
   min-height:54px;padding:0 18px;border-radius:14px;border:1px solid transparent;
@@ -241,7 +242,8 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 .assoc .agrid b.rest{color:var(--green-d)}
 .assoc .agrid b.rest.neg{color:var(--red)}
 @media print{
-  .topbar,.bottombar,.rep-tabs,.repfoot,.chips,.iconbtn,.btn,.toast,.sheet,#repRangeCard,.openlink,.sec{display:none !important}
+  @page{margin:12mm}
+  .topbar,.bottombar,.rep-tabs,.repfoot,.chips,.iconbtn,.btn,.toast,.sheet,#repRangeCard,.openlink,.sec,.hint{display:none !important}
   body{background:#fff;font-size:12pt}
   .card,.stat{break-inside:avoid;box-shadow:none}
   .printonly{display:block;margin:0 0 10px}
@@ -292,6 +294,8 @@ function load(){
         if(m.agreed==null) m.agreed = 0;
         if(m.cash==null) m.cash = (m.paid||0);
         if(m.exp==null) m.exp = 0;
+        if(m.crewRate==null) m.crewRate = 0;
+        if(m.ownerCash==null) m.ownerCash = 0;
         m.paid = Math.round(((m.cash||0)+(m.exp||0))*100)/100;
       } else if(m.kind==='pay'){
         if(m.cash==null) m.cash = (m.amount||0);
@@ -337,7 +341,7 @@ function moveAlloc(){
     ms.forEach(function(m){ if(m.kind==='pay') pool+=(m.amount||0); });
     ms.forEach(function(m){
       if(m.kind!=='load' || pool<=0) return;
-      var cap=Math.max(0,(m.total||0)-(m.paid||0));
+      var cap=Math.max(0,crewDueOf(m));
       var take=Math.min(pool,cap);
       if(take>0){ alloc[m.id]=take; pool-=take; }
     });
@@ -362,8 +366,8 @@ function assocStats(sid){
   t.amount=Math.round(t.amount*100)/100;
   t.cash=Math.round(t.cash*100)/100; t.exp=Math.round(t.exp*100)/100;
   t.buy=Math.round(t.buy*100)/100; t.profit=Math.round(t.profit*100)/100;
-  t.paid=t.cash;
-  t.rest=Math.round((t.amount-t.cash)*100)/100;
+  t.paid=Math.round((t.cash+t.exp)*100)/100;
+  t.rest=Math.round((t.amount-t.cash-t.exp)*100)/100;
   return t;
 }
 function isBuySide(sid){ return sid==='amlk'; }
@@ -385,6 +389,23 @@ function moveProfit(m){
   var buy = (m.buyPrice||0)*tons;
   if(!(sell>0) || !(buy>0)) return 0;
   return Math.round((sell-buy)*100)/100;
+}
+function crewRateOf(m){
+  if(m.kind!=='load') return 0;
+  return m.crewRate>0 ? m.crewRate : (m.pricePerTon||0);
+}
+function crewDueOf(m){
+  if(m.kind!=='load') return 0;
+  return Math.round(((m.kg||0)/1000)*crewRateOf(m)*100)/100;
+}
+function crewDue(gid){ return Math.round(movesOf(gid).reduce(function(s,m){return s+crewDueOf(m);},0)*100)/100; }
+function crewCash(gid){
+  return Math.round(movesOf(gid).filter(function(m){return m.kind==='pay';})
+    .reduce(function(s,m){return s+(m.cash!=null?m.cash:(m.amount||0));},0)*100)/100;
+}
+function crewExpTotal(gid){
+  return Math.round(movesOf(gid).filter(function(m){return m.kind==='cexp';})
+    .reduce(function(s,m){return s+(m.amount||0);},0)*100)/100;
 }
 function moveWork(m){
   if(m && m.works && m.works.length) return workLabel(m.works);
@@ -425,20 +446,29 @@ function parseNum(v){
 }
 function groupById(id){ return DB.groups.filter(function(g){return g.id===id;})[0]||null; }
 function movesOf(gid){ return DB.moves.filter(function(m){return m.groupId===gid;}); }
-function moveEffect(m){ return m.kind==='load' ? (m.total - (m.cash||0)) : -m.amount; }
+function moveEffect(m){
+  if(m.kind==='load') return crewDueOf(m);
+  if(m.kind==='cexp') return -(m.amount||0);
+  return -(m.cash!=null?m.cash:(m.amount||0));
+}
 function balanceOf(gid){ return movesOf(gid).reduce(function(s,m){return s+moveEffect(m);},0); }
 function totalsOf(gid){
-  var t={kg:0,tons:0,amount:0,paid:0,remaining:0,count:0,loads:0,pays:0,cash:0,exp:0,profit:0};
+  var t={kg:0,tons:0,amount:0,paid:0,remaining:0,count:0,loads:0,pays:0,cash:0,exp:0,profit:0,cexps:0};
   movesOf(gid).forEach(function(m){
     t.count++;
     if(m.kind==='load'){
       t.loads++; t.kg += (m.kg||0); t.tons += (m.kg||0)/1000;
-      t.amount += m.total; t.paid += (m.cash||0);
-      t.cash += (m.cash||0); t.exp += (m.exp||0);
-    } else { t.pays++; t.paid += m.amount; t.cash += (m.cash||0); t.exp += (m.exp||0); }
-    t.profit += moveProfit(m);
+      t.amount += crewDueOf(m);
+    } else if(m.kind==='pay'){
+      t.pays++; t.cash += (m.cash!=null?m.cash:(m.amount||0));
+    } else {
+      t.cexps++; t.exp += (m.amount||0);
+    }
   });
-  t.remaining = t.amount - t.paid;
+  t.amount=Math.round(t.amount*100)/100; t.cash=Math.round(t.cash*100)/100;
+  t.exp=Math.round(t.exp*100)/100;
+  t.paid=t.cash;
+  t.remaining = Math.round((t.amount-t.cash-t.exp)*100)/100;
   return t;
 }
 function plural(n, one, two, few, many){
@@ -499,6 +529,9 @@ function route(){
   if(parts[0]==='manage') return {name:'manage'};
   if(parts[0]==='reports') return {name:'reports'};
   if(parts[0]==='expenses') return {name:'expenses'};
+  if(parts[0]==='cexp'&&parts[1]) return {name:'cexp',id:parts[1]};
+  if(parts[0]==='owners') return {name:'owners'};
+  if(parts[0]==='owner'&&parts[1]) return {name:'owner',id:decodeURIComponent(parts.slice(1).join('/'))};
   if(parts[0]==='backup') return {name:'backup'};
   return {name:'home'};
 }
@@ -554,7 +587,9 @@ function viewAssoc(sid){
   if(!sp){ go('#/'); return ''; }
   var t=assocStats(sid), alloc=moveAlloc();
   setTop({title:sp.label, sub:'الحساب والحركات', back:true, noMenu:true});
-  var html='<div class="card settle" style="padding:14px 16px">'+
+  var html='<div class="printonly"><h1>كشف حساب — '+esc(sp.label)+'</h1>'+
+    '<div>كل الفترة · '+isoToDisp(todayISO())+'</div></div>';
+  html+='<div class="card settle" style="padding:14px 16px">'+
     '<div class="settleh">حساب الجهة</div>'+
     '<div class="kv" style="margin:0">'+
       '<div><span>إجمالي قيمة التوريد</span><b>'+money(t.amount)+'</b></div>'+
@@ -583,8 +618,90 @@ function viewAssoc(sid){
     });
     html+='</div>';
   }
-  setBar('<button class="btn primary" data-act="new-load" data-id="'+sid+'">سجّل حركة جديدة</button>');
+  setBar('<button class="btn primary" data-act="new-load" data-id="'+sid+'">سجّل حركة جديدة</button>'+
+    (isBuySide(sid)? '<button class="btn ghost" data-act="open-owners">أصحاب الأرض</button>' : '')+
+    '<button class="btn ghost" data-act="print">طباعة / PDF</button>');
   return html;
+}
+
+/* ===== حساب صاحب الأرض ===== */
+function ownerNameOf(m){
+  if(m.kind!=='load') return '';
+  if(m.owner) return m.owner;
+  if(isBuySide(m.supply)) return m.person||'';
+  return '';
+}
+function ownerMoves(name){
+  return DB.moves.filter(function(m){ return m.kind==='load' && ownerNameOf(m)===name; });
+}
+function ownerStats(name){
+  var t={kg:0,buy:0,paid:0,rest:0,loads:0};
+  ownerMoves(name).forEach(function(m){
+    var tons=(m.kg||0)/1000;
+    t.loads++; t.kg+=(m.kg||0);
+    t.buy+=(m.buyPrice||0)*tons;
+    t.paid+=(m.ownerCash||0);
+  });
+  t.buy=Math.round(t.buy*100)/100; t.paid=Math.round(t.paid*100)/100;
+  t.rest=Math.round((t.buy-t.paid)*100)/100;
+  return t;
+}
+function allOwners(){
+  var names={}, order=[];
+  DB.moves.forEach(function(m){
+    var n=ownerNameOf(m);
+    if(!n) return;
+    if(!names[n]){ names[n]=1; order.push(n); }
+  });
+  return order;
+}
+function viewOwner(name){
+  var t=ownerStats(name), ms=ownerMoves(name).slice().sort(function(a,b){
+    return String(b.date||'').localeCompare(String(a.date||'')) || ((b.createdAt||0)-(a.createdAt||0));
+  });
+  setTop({title:name, sub:'كشف حساب صاحب الأرض', back:true, noMenu:true});
+  var h='<div class="printonly"><h1>كشف حساب — '+esc(name)+'</h1>'+
+    '<div>كل الفترة · '+isoToDisp(todayISO())+'</div></div>';
+  h+='<div class="stats">'+
+    '<div class="stat"><div class="k">الوزن</div><div class="v">'+kgText(t.kg)+'<small style="display:block;font-size:12px;color:var(--muted);font-weight:600">'+tonsText(t.kg)+'</small></div></div>'+
+    '<div class="stat"><div class="k">قيمة الشراء</div><div class="v">'+money(t.buy)+'</div></div>'+
+    '<div class="stat"><div class="k">اتدفع له</div><div class="v">'+money(t.paid)+'</div></div>'+
+    '<div class="stat hi"><div class="k">الباقي ليه</div><div class="v">'+money(t.rest)+'</div></div>'+
+  '</div>';
+  h+='<div class="sec"><h2>الحركات</h2><span class="muted" style="font-size:13.5px">'+num(t.loads)+'</span></div>';
+  if(!ms.length){
+    h+='<div class="card empty">مفيش حركات لصاحب الأرض ده.</div>';
+  } else {
+    h+='<div class="card rlist">';
+    var lastDay=null;
+    ms.forEach(function(m){
+      if(m.date!==lastDay){ h+='<div class="daygroup">'+isoToDisp(m.date)+'</div>'; lastDay=m.date; }
+      var tons=(m.kg||0)/1000, val=Math.round((m.buyPrice||0)*tons*100)/100;
+      h+='<div class="rrow"><span class="rh"><b>حركة '+num(m.no||0)+' · '+esc(supplyById(m.supply).label)+'</b>'+
+        '<span class="rr">'+money(val)+'</span></span>'+
+        '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(m.buyPrice||0)+' · اتدفع '+money(m.ownerCash||0)+'</span></div>';
+    });
+    h+='</div>';
+  }
+  setBar('<button class="btn ghost" data-act="print">طباعة / PDF</button>');
+  return h;
+}
+function viewOwners(){
+  setTop({title:'أصحاب الأرض', sub:'حساب الشراء', back:true, noMenu:true});
+  var names=allOwners();
+  var h='';
+  if(!names.length){
+    h+='<div class="card empty"><b>مفيش أصحاب أرض</b>اكتب اسم صاحب الأرض في الحركة وهيتحسب هنا.</div>';
+  } else {
+    h+='<div class="card rlist">'+names.map(function(n){
+      var t=ownerStats(n);
+      return '<button class="rrow" data-act="open-owner" data-name="'+esc(n)+'">'+
+        '<span class="rh"><b>'+esc(n)+'</b><span class="rr'+(t.rest<0?' neg':'')+'">'+money(t.rest)+'</span></span>'+
+        '<span class="rmeta">'+tonsText(t.kg)+' · شراء '+money(t.buy)+' · اتدفع '+money(t.paid)+'</span></button>';
+    }).join('')+'</div>';
+  }
+  setBar('');
+  return h;
 }
 
 /* ===== كشف المجموعة ===== */
@@ -605,7 +722,7 @@ function loadCard(m, extraPaid, hideSupply){
       '<div><span>نوع الشغل</span><b>'+esc(moveWork(m))+'</b></div>'+
       '<div><span>الوزن (كجم والطن)</span><b>'+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')</b></div>'+
       (m.assocKg>0? '<div><span>وزن الجمعية (كجم والطن)</span><b>'+kgText(m.assocKg)+' ('+tonsText(m.assocKg)+')</b></div>' : '')+
-      (m.owner? '<div><span>صاحب الأرض</span><b>'+esc(m.owner)+'</b></div>' : '')+
+      (m.owner? '<div><span>صاحب الأرض</span><b><a href="#/owner/'+encodeURIComponent(m.owner)+'" style="color:inherit;text-decoration:none;border-bottom:1px dashed #B9C6BE">'+esc(m.owner)+'</a></b></div>' : '')+
       (moveBuyPrice(m)>0? '<div><span>سعر الشراء للطن</span><b>'+money(moveBuyPrice(m))+'</b></div>' : '')+
       (m.agreed>0
         ? '<div><span>السعر المتفق عليه</span><b>'+money(m.agreed)+'</b></div>'
@@ -636,35 +753,83 @@ function payCard(m){
 function viewGroup(id){
   var g=groupById(id);
   if(!g){ go('#/'); return ''; }
-  var t=totalsOf(id);
+  var t=totalsOf(id), ms=sortedMoves(id);
   var crewTxt=[g.boss?('الريس: '+g.boss):'', g.workers?('عمال: '+num(g.workers)):''].filter(Boolean).join(' · ');
-  setTop({title:g.name, sub:crewTxt||'كشف الحساب', back:true, noMenu:true});
-  var html='<div class="stats">'+
-    '<div class="stat"><div class="k">إجمالي الوزن</div><div class="v">'+kgText(t.kg)+'<small style="display:block;font-size:12px;color:var(--muted);font-weight:600">'+tonsText(t.kg)+'</small></div></div>'+
-    '<div class="stat"><div class="k">إجمالي المبلغ</div><div class="v">'+money(t.amount)+'</div></div>'+
-    '<div class="stat"><div class="k">تسليم نقدية</div><div class="v">'+money(t.cash)+'</div></div>'+
-    '<div class="stat hi"><div class="k">الباقي</div><div class="v">'+money(t.remaining)+'</div></div>'+
-  '</div>'+
-  '<div class="hint" style="margin-top:2px">مصروفات: '+money(t.exp)+' · إجمالي المدفوع: '+money(t.paid)+'</div>';
-  var assocLast='khairat';
-  var msAll=sortedMoves(id);
-  for(var mi=0; mi<msAll.length; mi++){ if(msAll[mi].kind==='load'){ assocLast=(msAll[mi].supply||'khairat'); break; } }
-  html+='<div class="sec"><h2>الحركات</h2><a href="#/load/'+assocLast+'/'+id+'">+ حمولة</a></div>';
-  var ms=sortedMoves(id);
+  setTop({title:g.name, sub:'كشف حساب المجموعة', back:true, noMenu:true});
+  var html='<div class="printonly"><h1>كشف حساب — '+esc(g.name)+'</h1>'+
+    '<div>'+(crewTxt?esc(crewTxt)+' · ':'')+'كل الفترة · '+isoToDisp(todayISO())+'</div></div>';
+  html+='<div class="stats">'+
+    '<div class="stat"><div class="k">الوزن</div><div class="v">'+kgText(t.kg)+'<small style="display:block;font-size:12px;color:var(--muted);font-weight:600">'+tonsText(t.kg)+'</small></div></div>'+
+    '<div class="stat"><div class="k">قيمة العمل</div><div class="v">'+money(t.amount)+'</div></div>'+
+    '<div class="stat"><div class="k">نقدية استلمتها</div><div class="v">'+money(t.cash)+'</div></div>'+
+    '<div class="stat"><div class="k">مصروفات</div><div class="v">'+money(t.exp)+'</div></div>'+
+    '<div class="stat hi" style="grid-column:1 / -1"><div class="k">الباقي ليها</div><div class="v">'+money(t.remaining)+'</div></div>'+
+  '</div>';
+  html+='<div class="hint">قيمة العمل = وزن المجموعة × سعر طنها، ناقص المصروفات والنقدية اللي استلمتها.</div>';
+  var backSid='gam3eyat';
+  for(var i=0;i<ms.length;i++){ if(ms[i].kind==='load'){ backSid=(ms[i].supply||'khairat'); break; } }
+  html+='<div class="sec"><h2>الحركات</h2><a href="#/load/'+backSid+'/'+id+'">+ حمولة</a></div>';
   if(!ms.length){
     html+='<div class="card empty"><b>لسه مفيش حركات</b>سجّل أول حمولة للمجموعة دي من الزرار اللي تحت.</div>';
   } else {
-    html+='<div class="card">';
+    html+='<div class="card rlist">';
     var lastDay=null;
     ms.forEach(function(m){
       if(m.date!==lastDay){ html+='<div class="daygroup">'+isoToDisp(m.date)+'</div>'; lastDay=m.date; }
-      html += (m.kind==='pay'? payCard(m) : loadCard(m));
+      if(m.kind==='load'){
+        html+='<div class="rrow"><span class="rh"><b>حمولة · '+esc(supplyById(m.supply).label)+'</b>'+
+          '<span class="rr">'+money(crewDueOf(m))+'</span></span>'+
+          '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(crewRateOf(m))+' · حركة '+num(m.no||0)+(m.owner?' · من '+esc(m.owner):'')+'</span></div>';
+      } else if(m.kind==='pay'){
+        html+='<div class="rrow"><span class="rh"><b>تسليم نقدية</b><span class="rr">'+money(m.cash!=null?m.cash:(m.amount||0))+'</span></span>'+
+          '<span class="rmeta">حركة '+num(m.no||0)+(m.note?' · '+esc(m.note):'')+'</span></div>';
+      } else {
+        html+='<div class="rrow"><span class="rh"><b>مصروف · '+esc(m.desc||'مصروف')+'</b><span class="rr">'+money(m.amount||0)+'</span></span>'+
+          '<span class="rmeta">حركة '+num(m.no||0)+(m.note?' · '+esc(m.note):'')+'</span></div>';
+      }
     });
     html+='</div>';
   }
-  setBar('<button class="btn primary" data-act="new-pay" data-id="'+id+'">سجّل دفعة</button>'+
-         '<button class="btn ghost" data-act="share" data-id="'+id+'">شير الكشف</button>');
+  setBar('<button class="btn primary" data-act="new-pay" data-id="'+id+'">تسليم نقدية</button>'+
+         '<button class="btn ghost" data-act="new-cexp" data-id="'+id+'">مصروف</button>'+
+         '<button class="btn ghost" data-act="print">PDF</button>');
   return html;
+}
+
+/* ===== مصروف المجموعة ===== */
+var CEXP_DESCS=['أكل','شاي','مواصلات','أخرى'];
+function viewCexp(gid){
+  var g=groupById(gid); if(!g){ go('#/'); return ''; }
+  setTop({title:'مصروف المجموعة', sub:g.name, back:true, noMenu:true});
+  var h='<form id="cexpForm" novalidate><div class="card" style="padding:16px 16px 18px">'+
+    '<label class="f" style="margin-top:0" for="cd">التاريخ</label>'+
+    '<input class="inp" id="cd" inputmode="numeric" value="'+isoToDisp(todayISO())+'">'+
+    '<label class="f">الوصف</label>'+
+    '<div class="chips" id="cexpChips">'+CEXP_DESCS.map(function(d,i){
+      return '<button type="button" class="chip'+(i===0?' on':'')+'" data-act="pick-cexp" data-desc="'+d+'">'+d+'</button>';
+    }).join('')+'</div>'+
+    '<input class="inp" id="cdesc" placeholder="وصف المصروف" value="أكل">'+
+    '<label class="f" for="camt">المبلغ <em>(ج.م)</em></label>'+
+    '<input class="inp" id="camt" inputmode="decimal" placeholder="0">'+
+    '<label class="f" for="cnote">ملاحظة <em>(اختياري)</em></label>'+
+    '<input class="inp" id="cnote" placeholder="تفاصيل إضافية">'+
+  '</div></form>';
+  setBar('<button class="btn primary" data-act="save-cexp" data-id="'+gid+'">حفظ المصروف</button>');
+  return h;
+}
+function saveCexp(gid){
+  var amt=parseNum(document.getElementById('camt').value);
+  if(!(amt>0)){ toast('اكتب مبلغ المصروف'); document.getElementById('camt').focus(); return; }
+  var date=dispToISO(document.getElementById('cd').value);
+  if(!date){ toast('اكتب التاريخ صح: يوم/شهر/سنة'); document.getElementById('cd').focus(); return; }
+  DB.moves.push({
+    id:uid(), no:nextNo(), groupId:gid, kind:'cexp', date:date,
+    desc:document.getElementById('cdesc').value.trim()||'مصروف',
+    amount:Math.round(amt*100)/100,
+    note:document.getElementById('cnote').value.trim(),
+    createdAt:Date.now()
+  });
+  save(); go('#/group/'+gid); render(); toast('تم تسجيل المصروف');
 }
 
 /* ===== تسجيل حمولة ===== */
@@ -684,6 +849,8 @@ function rowHtml(preset,i){
     '<label class="f">وزن المجموعة (كيلو)</label>'+
     '<input class="inp rowkg" inputmode="decimal" placeholder="0">'+
     '<div class="conv rowton">0 طن</div>'+
+    '<label class="f">سعر طن العمال</label>'+
+    '<input class="inp rowrate" inputmode="decimal" placeholder="نفس سعر الطن">'+
   '</div>';
 }
 var CUR_SID='';
@@ -711,6 +878,8 @@ function viewLoad(sid, presetGroup){
       '<input class="inp" id="cashAll" inputmode="decimal" placeholder="0">'+
       '<label class="f" for="expAll">مصروفات</label>'+
       '<input class="inp" id="expAll" inputmode="decimal" placeholder="0">'+
+      '<label class="f" for="ownerCash">مدفوع لصاحب الأرض</label>'+
+      '<input class="inp" id="ownerCash" inputmode="decimal" placeholder="0">'+
       '<div class="restline"><span>إجمالي المدفوع</span><b id="loadPaid">0 ج.م</b></div>'+
       '<div class="restline"><span>الباقي</span><b class="rest" id="loadRest">0 ج.م</b></div>'+
       (isBuySide(sid)? '' : '<div class="restline"><span>الربح (فرق السعر × الوزن)</span><b id="loadProfit">0 ج.م</b></div>')+
@@ -1046,6 +1215,12 @@ function reportRows(kind){
     return map[key];
   }
   list.forEach(function(m){
+    if(m.kind==='load' && kind==='group'){
+      var gg0=groupById(m.groupId);
+      var bg=bucket('g:'+m.groupId, gg0?gg0.name:(m.groupName||'من غير مجموعة'), '', m.groupId);
+      bg.kg+=(m.kg||0); bg.amount+=crewDueOf(m); bg.count++;
+      return;
+    }
     if(m.kind==='load'){
       var key,label,sub='',gid='';
       if(kind==='supply'){ var sp=supplyById(m.supply); key='s:'+sp.id; label=sp.label; }
@@ -1057,13 +1232,16 @@ function reportRows(kind){
     } else if(kind==='group' || kind==='debt'){
       var g2=groupById(m.groupId);
       var b2=bucket('g:'+m.groupId, g2?g2.name:(m.groupName||'من غير مجموعة'), '', m.groupId);
-      b2.paid+=(m.amount||0); b2.count++;
+      if(m.kind==='pay') b2.paid+=(m.cash!=null?m.cash:(m.amount||0));
+      else b2.exp+=(m.amount||0);
+      b2.count++;
     }
   });
   var rows=order.map(function(k){
     var b=map[k];
     b.amount=Math.round(b.amount*100)/100; b.paid=Math.round(b.paid*100)/100;
-    b.rest=Math.round((b.amount-b.paid)*100)/100;
+    b.exp=Math.round((b.exp||0)*100)/100;
+    b.rest=Math.round((b.amount-b.paid-(b.exp||0))*100)/100;
     return b;
   });
   if(kind==='debt'){ rows=rows.filter(function(b){ return b.rest>0.009; }); rows.sort(function(a,b){ return b.rest-a.rest; }); }
@@ -1309,7 +1487,9 @@ function readRows(){
   return rowEls().map(function(card){
     var sel=card.querySelector('.rowgroup');
     var nmEl=card.querySelector('.rowgname');
-    return {card:card, gid:sel?sel.value:'__new', name:nmEl?nmEl.value.trim():'', kg:parseNum((card.querySelector('.rowkg')||{}).value)};
+    return {card:card, gid:sel?sel.value:'__new', name:nmEl?nmEl.value.trim():'',
+      kg:parseNum((card.querySelector('.rowkg')||{}).value),
+      rate:parseNum((card.querySelector('.rowrate')||{}).value)};
   });
 }
 function workPicked(){
@@ -1379,6 +1559,7 @@ function saveLoad(){
   var paidAll=Math.round((cashAll+expAll)*100)/100;
   var owner=((document.getElementById('owner')||{}).value||'').trim();
   var buyPt=parseNum((document.getElementById('buyPt')||{}).value);
+  var ownerCash=parseNum((document.getElementById('ownerCash')||{}).value);
   var note=document.getElementById('note').value.trim();
   var driver=document.getElementById('driver').value.trim();
   var car=document.getElementById('car').value.trim();
@@ -1395,7 +1576,8 @@ function saveLoad(){
     if(!(pt>0)){ toast('اكتب سعر الطن'); document.getElementById('pt').focus(); return; }
     var total=Math.round((kg/1000)*pt*100)/100;
     person=gnameKh;
-    out.push({gname:gnameKh, kg:kg, agreed:0, total:total, cash:cashAll, exp:expAll, paid:paidAll});
+    out.push({gname:gnameKh, kg:kg, agreed:0, total:total, cash:cashAll, exp:expAll,
+      ownerCash:ownerCash, crewRate:pt, paid:paidAll});
   } else {
     person=document.getElementById('person').value.trim();
     if(!person){ toast('اكتب '+sp.person); document.getElementById('person').focus(); return; }
@@ -1425,9 +1607,12 @@ function saveLoad(){
     };
     var expShares=share(expAll,'exp');
     var cashShares=share(cashAll,'cash');
+    var ownerShares=share(ownerCash,'owner');
     rows.forEach(function(r,i){
       out.push({gid:r.gid, gname:r.name, kg:r.kg, agreed:(agreed>0? amounts[i] : 0), total:amounts[i],
-        cash:cashShares[i], exp:expShares[i], paid:Math.round((cashShares[i]+expShares[i])*100)/100});
+        cash:cashShares[i], exp:expShares[i], ownerCash:ownerShares[i],
+        crewRate:(r.rate>0? r.rate : pt),
+        paid:Math.round((cashShares[i]+expShares[i])*100)/100});
     });
   }
 
@@ -1449,7 +1634,8 @@ function saveLoad(){
       works:works, work:workLabel(works),
       kg:o.kg, pricePerTon:pt, agreed:o.agreed,
       total:o.total, cash:(o.cash||0), exp:(o.exp||0), paid:o.paid,
-      owner:owner, buyPrice:(isBuySide(sp.id)?pt:buyPt),
+      owner:owner, buyPrice:(isBuySide(sp.id)?pt:buyPt), ownerCash:(o.ownerCash||0),
+      crewRate:(o.crewRate||pt),
       note:note, createdAt:Date.now()
     });
   });
@@ -1485,7 +1671,7 @@ function bindRow(card){
 }
 function wireLoad(){
   rowEls().forEach(bindRow);
-  ['pt','cashAll','expAll','assocKg','agreed','buyPt'].forEach(function(id){
+  ['pt','cashAll','expAll','assocKg','agreed','buyPt','ownerCash'].forEach(function(id){
     var el=document.getElementById(id);
     if(el) el.addEventListener('input',updateLive);
   });
@@ -1513,6 +1699,9 @@ function render(){
   else if(r.name==='manage') v.innerHTML=viewManage();
   else if(r.name==='reports'){ v.innerHTML=viewReports(); wireReports(); }
   else if(r.name==='expenses'){ v.innerHTML=viewExpenses(); wireReports(); }
+  else if(r.name==='cexp'){ v.innerHTML=viewCexp(r.id); }
+  else if(r.name==='owners'){ v.innerHTML=viewOwners(); }
+  else if(r.name==='owner'){ v.innerHTML=viewOwner(r.id); }
   else if(r.name==='backup') v.innerHTML=viewBackup();
 }
 /* ===== الأحداث ===== */
@@ -1535,6 +1724,15 @@ document.addEventListener('click',function(ev){
     else if(act==='assoc-filter'){ ASSOC=el.getAttribute('data-assoc')||''; render(); }
     else if(act==='share-report'){ shareReport(); }
     else if(act==='share-expenses'){ shareExpenses(); }
+    else if(act==='new-cexp'){ go('#/cexp/'+id); }
+    else if(act==='open-owners'){ go('#/owners'); }
+    else if(act==='open-owner'){ go('#/owner/'+encodeURIComponent(el.getAttribute('data-name'))); }
+    else if(act==='save-cexp'){ saveCexp(id); }
+    else if(act==='pick-cexp'){
+      document.querySelectorAll('#cexpChips .chip').forEach(function(c){ c.classList.remove('on'); });
+      el.classList.add('on');
+      var di=document.getElementById('cdesc'); if(di) di.value=el.getAttribute('data-desc');
+    }
     else if(act==='print'){ window.print(); }
     else if(act==='del-move'){
       var m=DB.moves.filter(function(x){return x.id===id;})[0];
