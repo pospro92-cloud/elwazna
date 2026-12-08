@@ -547,6 +547,7 @@ function loadCard(m, extraPaid, hideSupply){
       '<div><span>المجموعة / راس المجموعة</span><b>'+esc(m.groupName||'')+'</b></div>'+
       '<div><span>نوع الشغل</span><b>'+esc(moveWork(m))+'</b></div>'+
       '<div><span>الوزن (كجم والطن)</span><b>'+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')</b></div>'+
+      (m.assocKg>0? '<div><span>وزن الجمعية (كجم والطن)</span><b>'+kgText(m.assocKg)+' ('+tonsText(m.assocKg)+')</b></div>' : '')+
       (m.agreed>0
         ? '<div><span>السعر المتفق عليه</span><b>'+money(m.agreed)+'</b></div>'
         : '<div><span>سعر الطن (الفتة)</span><b>'+money(m.pricePerTon||0)+'</b></div>')+
@@ -659,6 +660,11 @@ function viewLoad(sid, presetGroup){
         return '<button type="button" class="chip on" data-act="pick-work" data-work="'+w+'">'+w+'</button>';
       }).join('')+'</div>'+
       '<div class="conv" id="workHint">'+esc(DEFAULT_WORK)+'</div>'+
+      (sp.id==='khairat'
+        ? '<label class="f" for="assocKg">وزن الجمعية (كيلو)</label>'+
+          '<input class="inp" id="assocKg" inputmode="decimal" placeholder="0">'+
+          '<div class="conv" id="assocKgTons">0 طن</div>'
+        : '')+
 
       '<div class="pricerow"><label class="f" for="pt">سعر الطن (الفتة)</label>'+
         '<button type="button" class="chip" data-act="pin-price">ثبته</button></div>'+
@@ -805,6 +811,7 @@ function statementText(gid){
       if(m.groupName) L.push('المجموعة: '+m.groupName);
       L.push('نوع الشغل: '+moveWork(m));
       L.push('الوزن: '+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')');
+      if(m.assocKg>0) L.push('وزن الجمعية: '+kgText(m.assocKg)+' ('+tonsText(m.assocKg)+')');
       if(m.agreed>0) L.push('سعر متفق عليه: '+money(m.agreed));
       else L.push('سعر الطن: '+money(m.pricePerTon||0));
       L.push('إجمالي المبلغ: '+money(m.total)+' · المدفوع: '+money(m.paid)+' · الباقي: '+money(m.total-m.paid));
@@ -1119,6 +1126,8 @@ function saveLoad(){
   var car=document.getElementById('car').value.trim();
   var person=document.getElementById('person').value.trim();
   var extra=document.getElementById('extra').value.trim();
+  var assocKgEl=document.getElementById('assocKg');
+  var assocKg=assocKgEl?parseNum(assocKgEl.value):0;
   var lastGid='';
   rows.forEach(function(r){
     var gid=r.gid;
@@ -1131,7 +1140,7 @@ function saveLoad(){
     DB.moves.push({
       id:uid(), no:nextNo(), loadId:loadId, groupId:gid, kind:'load', date:date,
       supply:sp.id, supplyLabel:sp.label,
-      person:person, extra:extra, driver:driver, car:car,
+      person:person, extra:extra, assocKg:assocKg, driver:driver, car:car,
       groupName:g?g.name:'',
       works:works, work:workLabel(works),
       kg:r.c.kg, pricePerTon:r.c.pt, agreed:r.c.agreed,
@@ -1170,6 +1179,11 @@ function wireLoad(){
   }
   rowEls().forEach(bind);
   var pt=document.getElementById('pt'); if(pt) pt.addEventListener('input',updateLive);
+  var ak=document.getElementById('assocKg');
+  if(ak) ak.addEventListener('input',function(){
+    var el=document.getElementById('assocKgTons');
+    if(el) el.textContent=tonsText(parseNum(ak.value));
+  });
   updateLive();
 }
 function wirePay(){
