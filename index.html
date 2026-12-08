@@ -206,6 +206,7 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 .rowsum b.rest{color:var(--green-d)}
 .pricerow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
 .pricerow .chip{min-height:34px;padding:4px 12px;font-size:13px;margin-bottom:2px}
+.inp.ro{background:#F1EEE6;color:var(--muted);font-weight:700;display:flex;align-items:center;min-height:52px}
 .rowsum1{background:var(--green-soft);border-radius:12px;padding:10px 14px;min-height:46px;display:flex;align-items:center;font-weight:800;font-size:17px;color:var(--green-d)}
 .restline{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 14px;border-radius:12px;background:#F7F5EE;font-weight:600;font-size:14.5px;color:var(--muted)}
 .restline b{font-size:17px;color:var(--green-d)}
@@ -302,7 +303,7 @@ var DB = load();
 
 /* ===== أنواع التوريد ===== */
 var SUPPLIES=[
-  {id:'khairat', label:'توريد جمعية وادي الخيرات', person:'اسم المزارع', extra:'اسم البطاقة'},
+  {id:'khairat', label:'توريد جمعية وادي الخيرات', person:'اسم الجمعية', extra:'اسم البطاقة'},
   {id:'gam3eyat', label:'توريد الجمعيات الزراعية', person:'اسم المستأجر', extra:'اسم المنطقة'},
   {id:'amlk', label:'توريد أراضي الملاك', person:'صاحب الأرض', extra:'اسم الأرض'}
 ];
@@ -477,7 +478,7 @@ function viewHome(){
   var html='<div class="card totalcard">'+
     '<div class="lbl">إجمالي الباقي على المجموعات</div>'+
     '<div class="big" style="direction:ltr;text-align:right">'+money(total)+'</div>'+
-    '<div class="sub">'+(DB.groups.length? plural(DB.groups.length,'مجموعة واحدة','مجموعتين','مجموعات','مجموعة')+' · '+plural(moves,'حركة واحدة','حركتين','حركات','حركة') : 'ابدأ بإضافة أول مجموعة')+'</div>'+
+    '<div class="sub">'+(DB.groups.length? plural(DB.groups.length,'مجموعة واحدة','مجموعتان','مجموعات','مجموعة')+' · '+plural(moves,'حركة واحدة','حركتان','حركات','حركة') : 'ابدأ بإضافة أول مجموعة')+'</div>'+
   '</div>';
   if(!storageOK){
     html+='<div class="warnbox">المتصفح مش بيسمح بالحفظ هنا. لو فتحت الملف من متصفح الموبايل عادي هيحفظ كل حاجة.</div>';
@@ -488,7 +489,7 @@ function viewHome(){
     var t=assocStats(sp.id);
     html+='<button class="assoc" data-act="open-assoc" data-id="'+sp.id+'">'+
       '<div class="ah"><b>'+sp.label+'</b><span class="chev">‹</span></div>'+
-      '<div class="ameta">'+plural(t.loads,'حركة واحدة','حركتين','حركات','حركة')+' · '+tonsText(t.kg)+'</div>'+
+      '<div class="ameta">'+plural(t.loads,'حركة واحدة','حركتان','حركات','حركة')+' · '+tonsText(t.kg)+'</div>'+
       '<div class="agrid">'+
         '<div><span>إجمالي المبلغ</span><b>'+money(t.amount)+'</b></div>'+
         '<div><span>الباقي</span><b class="rest'+(t.rest<0?' neg':'')+'">'+money(t.rest)+'</b></div>'+
@@ -544,7 +545,8 @@ function loadCard(m, extraPaid, hideSupply){
       '<div><span>'+esc(sp.person)+'</span><b>'+esc(m.person||'—')+'</b></div>'+
       '<div><span>'+esc(sp.extra)+'</span><b>'+esc(m.extra||'—')+'</b></div>'+
       '<div><span>السائق / السيارة</span><b>'+esc([m.driver,m.car].filter(Boolean).join(' · ')||'—')+'</b></div>'+
-      '<div><span>المجموعة / راس المجموعة</span><b>'+esc(m.groupName||'')+'</b></div>'+
+      (typeof m.ibraya!=='undefined'? '<div><span>السائق أخذ إبراية</span><b>'+(m.ibraya?'أيوه':'لأ')+'</b></div>' : '')+
+      '<div><span>اسم المجموعة</span><b>'+esc(m.groupName||'')+'</b></div>'+
       '<div><span>نوع الشغل</span><b>'+esc(moveWork(m))+'</b></div>'+
       '<div><span>الوزن (كجم والطن)</span><b>'+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')</b></div>'+
       (m.assocKg>0? '<div><span>وزن الجمعية (كجم والطن)</span><b>'+kgText(m.assocKg)+' ('+tonsText(m.assocKg)+')</b></div>' : '')+
@@ -604,29 +606,21 @@ function viewGroup(id){
 
 /* ===== تسجيل حمولة ===== */
 var ROW_ORD=['الأولى','التانية','التالتة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];
-var rowSeq=0;
 function rowHtml(preset,i){
   i = i || 1;
   var needName = !DB.groups.length || preset==='__new';
   var gopts=DB.groups.map(function(g){ return '<option value="'+g.id+'"'+(preset===g.id?' selected':'')+'>'+esc(g.name)+'</option>'; }).join('');
   return '<div class="rowcard" data-row="'+i+'">'+
     '<div class="rowhead"><b>المجموعة '+(ROW_ORD[(i-1)%ROW_ORD.length]||i)+'</b>'+
-      '<button type="button" class="del" data-act="del-row" data-row="'+i+'" aria-label="شيل المجموعة">×</button></div>'+
-    '<select class="inp rowgroup">'+gopts+'<option value="__new"'+(DB.groups.length?'':' selected')+'>+ مجموعة جديدة</option></select>'+
-    '<input class="inp rowgname" placeholder="اكتب اسم المجموعة أو راس المجموعة" style="display:'+(needName?'block':'none')+';margin-top:8px">'+
-    '<div class="row2" style="margin-top:10px">'+
-      '<div><label class="f" style="margin-top:0">وزن المجموعة (كيلو)</label>'+
-        '<input class="inp rowkg" inputmode="decimal" placeholder="0"><div class="conv rowton">0 طن</div></div>'+
-      '<div><label class="f" style="margin-top:0">السعر المتفق عليه <em>(مبلغ مقطوع/مدد)</em></label>'+
-        '<input class="inp rowagreed" inputmode="decimal" placeholder="—"></div>'+
-    '</div>'+
-    '<div class="row2" style="margin-top:10px">'+
-      '<div><label class="f" style="margin-top:0">إجمالي المبلغ</label>'+
-        '<div class="rowsum1 rowtotal">0 ج.م</div></div>'+
-      '<div><label class="f" style="margin-top:0">المدفوع</label>'+
-        '<input class="inp rowpaid" inputmode="decimal" placeholder="0"></div>'+
-    '</div>'+
-    '<div class="restline"><span>الباقي</span><b class="rowrest rest">0 ج.م</b></div>'+
+      '<button type="button" class="del" data-act="del-row" aria-label="شيل المجموعة">×</button></div>'+
+    '<label class="f">اسم المجموعة</label>'+
+    (DB.groups.length
+      ? '<select class="inp rowgroup">'+gopts+'<option value="__new"'+(preset==='__new'?' selected':'')+'>+ مجموعة جديدة</option></select>'
+      : '')+
+    '<input class="inp rowgname" placeholder="اسم المجموعة" style="display:'+(needName?'block':'none')+';margin-top:8px">'+
+    '<label class="f">وزن المجموعة (كيلو)</label>'+
+    '<input class="inp rowkg" inputmode="decimal" placeholder="0">'+
+    '<div class="conv rowton">0 طن</div>'+
   '</div>';
 }
 var CUR_SID='';
@@ -634,58 +628,78 @@ function viewLoad(sid, presetGroup){
   var sp=assocOf(sid);
   if(!sp){ go('#/'); return ''; }
   CUR_SID=sid;
+  var isKh = (sid==='khairat');
   setTop({title:sp.label, sub:'حركة توريد جديدة', back:true, noMenu:true});
   var pinned = DB.settings && DB.settings.tonPrice ? num(DB.settings.tonPrice) : '';
+  var nextNo = (DB.counter||0)+1;
+  var workBlock='<label class="f">نوع الشغل</label>'+
+    '<div class="chips" id="workChips">'+WORKS.map(function(w){
+      return '<button type="button" class="chip on" data-act="pick-work" data-work="'+w+'">'+w+'</button>';
+    }).join('')+'</div>'+
+    '<div class="conv" id="workHint">'+esc(DEFAULT_WORK)+'</div>';
+  var priceBlock='<div class="pricerow"><label class="f" for="pt">سعر الطن (الفتة)</label>'+
+      '<button type="button" class="chip" data-act="pin-price">ثبته</button></div>'+
+    '<input class="inp" id="pt" inputmode="decimal" placeholder="0" value="'+pinned+'">'+
+    '<div class="hint">لو ثبّتت السعر، هييجي معاك تلقائي في الحركة الجاية.</div>';
+  var totalsBlock='<div class="card" style="padding:16px;margin-top:16px">'+
+      '<label class="f" style="margin-top:0">إجمالي المبلغ (ج.م)</label>'+
+      '<div class="rowsum1 rowtotal" id="loadTotal">0 ج.م</div>'+
+      '<label class="f" for="paidAll">المدفوع</label>'+
+      '<input class="inp" id="paidAll" inputmode="decimal" placeholder="0">'+
+      '<div class="restline"><span>الباقي</span><b class="rest" id="loadRest">0 ج.م</b></div>'+
+    '</div>';
+  var noteBlock='<div class="card" style="padding:16px 16px 18px;margin-top:16px">'+
+      '<label class="f" style="margin-top:0" for="note">ملاحظة <em>(اختياري)</em></label>'+
+      '<textarea id="note" placeholder="أي تفاصيل تحب تفتكرها بعدين"></textarea>'+
+    '</div>';
+
   var h='<form id="loadForm" novalidate>'+
     '<div class="card" style="padding:16px 16px 18px">'+
+      '<label class="f" style="margin-top:0">رقم الحركة</label>'+
+      '<div class="inp ro" id="moveNo">'+num(nextNo)+'</div>'+
       '<label class="f" for="d">التاريخ</label>'+
       '<input class="inp" id="d" inputmode="numeric" value="'+isoToDisp(todayISO())+'" placeholder="يوم/شهر/سنة">'+
       '<div class="chips"><button type="button" class="chip" data-act="date-today">اليوم</button><button type="button" class="chip" data-act="date-yesterday">أمس</button></div>'+
-
       '<div class="row2" style="margin-top:12px">'+
-        '<div><label class="f" for="person" id="personLabel" style="margin-top:0">'+sp.person+'</label>'+
-          '<input class="inp" id="person" placeholder="'+sp.person+'"></div>'+
-        '<div><label class="f" for="extra" style="margin-top:0">'+sp.extra+'</label>'+
-          '<input class="inp" id="extra" placeholder="'+sp.extra+'"></div>'+
+        '<div><label class="f" for="driver" style="margin-top:0">اسم السائق</label>'+
+          '<input class="inp" id="driver" placeholder="اسم السائق"></div>'+
+        '<div><label class="f" for="car" style="margin-top:0">رقم السيارة</label>'+
+          '<input class="inp" id="car" placeholder="مثال: 4721 أ ب ج"></div>'+
       '</div>'+
-
-      '<label class="f" for="driver">اسم السائق</label>'+
-      '<input class="inp" id="driver" placeholder="اسم السائق">'+
-
-      '<label class="f" for="car">رقم السيارة</label>'+
-      '<input class="inp" id="car" placeholder="مثال: 4721 أ ب ج">'+
-
-      '<label class="f">نوع الشغل</label>'+
-      '<div class="chips" id="workChips">'+WORKS.map(function(w){
-        return '<button type="button" class="chip on" data-act="pick-work" data-work="'+w+'">'+w+'</button>';
-      }).join('')+'</div>'+
-      '<div class="conv" id="workHint">'+esc(DEFAULT_WORK)+'</div>'+
-      (sp.id==='khairat'
-        ? '<label class="f" for="assocKg">وزن الجمعية (كيلو)</label>'+
+      '<button type="button" class="opt" id="ibrayaBtn" data-act="toggle-ibraya" style="margin-top:12px"><span class="tick">✓</span><span>السائق أخذ إبراية</span></button>'+
+      (isKh
+        ? '<div class="row2" style="margin-top:12px">'+
+            '<div><label class="f" for="assocName" style="margin-top:0">اسم الجمعية</label>'+
+              '<input class="inp" id="assocName" placeholder="اسم الجمعية"></div>'+
+            '<div><label class="f" for="extra" style="margin-top:0">اسم البطاقة</label>'+
+              '<input class="inp" id="extra" placeholder="اسم البطاقة"></div>'+
+          '</div>'+
+          workBlock+
+          '<label class="f" for="assocKg">الوزن الإجمالي للجمعية (كيلو)</label>'+
           '<input class="inp" id="assocKg" inputmode="decimal" placeholder="0">'+
-          '<div class="conv" id="assocKgTons">0 طن</div>'
-        : '')+
-
-      '<div class="pricerow"><label class="f" for="pt">سعر الطن (الفتة)</label>'+
-        '<button type="button" class="chip" data-act="pin-price">ثبته</button></div>'+
-      '<input class="inp" id="pt" inputmode="decimal" placeholder="0" value="'+pinned+'">'+
-      '<div class="hint">لو ثبّتت السعر، هييجي معاك تلقائي في الحمولة الجاية.</div>'+
+          '<div class="conv" id="assocKgTons">0 طن</div>'+
+          priceBlock
+        : '<div class="row2" style="margin-top:12px">'+
+            '<div><label class="f" for="person" style="margin-top:0">'+sp.person+'</label>'+
+              '<input class="inp" id="person" placeholder="'+sp.person+'"></div>'+
+            '<div><label class="f" for="extra" style="margin-top:0">'+sp.extra+'</label>'+
+              '<input class="inp" id="extra" placeholder="'+sp.extra+'"></div>'+
+          '</div>'+
+          '<div class="sec" style="margin:16px 0 8px"><h2>المجموعات المشاركة والأوزان</h2></div>'+
+          '<div id="rowsList">'+rowHtml(presetGroup)+'</div>'+
+          '<button type="button" class="btn ghost addrow" data-act="add-row">إضافة مجموعة أخرى</button>'+
+          workBlock+
+          priceBlock+
+          '<label class="f" for="agreed">السعر المتفق عليه <em>(مبلغ مقطوع/مدد)</em></label>'+
+          '<input class="inp" id="agreed" inputmode="decimal" placeholder="لو فيه مبلغ مقطوع اكتبه">')+
     '</div>'+
-
-    '<div class="sec"><h2>المجموعات</h2><span class="muted" style="font-size:13.5px">لكل مجموعة وزنها وحسابها</span></div>'+
-    '<div id="rowsList">'+rowHtml(presetGroup)+'</div>'+
-    '<button type="button" class="btn ghost addrow" data-act="add-row">+ أضف مجموعة تانية</button>'+
-
-    '<div class="live" id="loadBox" style="margin-top:16px"><span class="t">إجمالي الحمولة</span><span class="v" id="loadTotal">0 ج.م</span></div>'+
-    '<div class="hint" id="loadFoot">مدفوع 0 ج.م · الباقي 0 ج.م</div>'+
-
-    '<div class="card" style="padding:16px 16px 18px;margin-top:16px">'+
-      '<label class="f" style="margin-top:0" for="note">ملاحظة <em>(اختياري)</em></label>'+
-      '<textarea id="note" placeholder="أي تفاصيل تحب تفتكرها بعدين"></textarea>'+
-    '</div></form>';
-  setBar('<button class="btn primary" data-act="save-load">حفظ الحمولة</button>');
+    totalsBlock+
+    noteBlock+
+    '</form>';
+  setBar('<button class="btn primary" data-act="save-load">حفظ الحركة</button>');
   return h;
 }
+
 function viewPay(gid){
   var g=groupById(gid); if(!g){ go('#/'); return ''; }
   setTop({title:'دفعة نقدية', sub:g.name, back:true, noMenu:true});
@@ -808,6 +822,7 @@ function statementText(gid){
       if(m.extra) L.push(sp.extra+': '+m.extra);
       var drv=[m.driver,m.car].filter(Boolean).join(' · ');
       if(drv) L.push('السائق / السيارة: '+drv);
+      if(typeof m.ibraya!=='undefined') L.push('السائق أخذ إبراية: '+(m.ibraya?'أيوه':'لأ'));
       if(m.groupName) L.push('المجموعة: '+m.groupName);
       L.push('نوع الشغل: '+moveWork(m));
       L.push('الوزن: '+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')');
@@ -1059,21 +1074,23 @@ function shareReport(){
 /* ===== الحفظ ===== */
 function agreedOn(){ var sw=document.getElementById('agreedSwitch'); return !!(sw && sw.classList.contains('on')); }
 function rowEls(){ return Array.prototype.slice.call(document.querySelectorAll('#rowsList .rowcard')); }
-function rowCalc(card){
-  var kg=parseNum(card.querySelector('.rowkg').value);
-  var agreed=parseNum(card.querySelector('.rowagreed').value);
-  var paid=parseNum(card.querySelector('.rowpaid').value);
-  var pt=parseNum((document.getElementById('pt')||{}).value);
-  var total = agreed>0 ? agreed : Math.round((kg/1000)*pt*100)/100;
-  return {kg:kg, agreed:agreed, paid:paid, pt:pt, total:total, rest:Math.round((total-paid)*100)/100};
+function readRows(){
+  return rowEls().map(function(card){
+    var sel=card.querySelector('.rowgroup');
+    var nmEl=card.querySelector('.rowgname');
+    return {card:card, gid:sel?sel.value:'__new', name:nmEl?nmEl.value.trim():'', kg:parseNum((card.querySelector('.rowkg')||{}).value)};
+  });
 }
 function workPicked(){
   return Array.prototype.slice.call(document.querySelectorAll('#workChips .chip.on')).map(function(b){ return b.getAttribute('data-work'); });
 }
+function groupByName(name){
+  for(var i=0;i<DB.groups.length;i++){ if(DB.groups[i].name.trim()===name.trim()) return DB.groups[i]; }
+  return null;
+}
 function updateLive(){
   var wh=document.getElementById('workHint');
   if(wh) wh.textContent = workPicked().length? workLabel(workPicked()) : 'اختار نوع واحد على الأقل';
-  var grand=0, paidSum=0;
   var pinned = DB.settings && DB.settings.tonPrice ? DB.settings.tonPrice : 0;
   var pinChip = document.querySelector('#loadForm [data-act="pin-price"]');
   if(pinChip){
@@ -1081,22 +1098,31 @@ function updateLive(){
     pinChip.classList.toggle('on', !!sameNow);
     pinChip.textContent = sameNow ? 'السعر مثبّت ✓' : 'ثبته';
   }
-  rowEls().forEach(function(card,idx){
-    var hb=card.querySelector('.rowhead b');
-    if(hb) hb.textContent='المجموعة '+(ROW_ORD[idx]||(idx+1));
-    card.setAttribute('data-row', idx+1);
-    var c=rowCalc(card);
-    card.querySelector('.rowton').textContent = num(c.kg/1000)+' طن';
-    card.querySelector('.rowtotal').textContent = money(c.total);
-    var rEl=card.querySelector('.rowrest');
-    if(rEl){ rEl.textContent=money(c.rest); rEl.classList.toggle('warn', c.rest<0); }
-    grand += c.total; paidSum += c.paid;
-  });
-  var lt=document.getElementById('loadTotal');
-  if(lt){
-    lt.textContent=money(grand);
-    document.getElementById('loadFoot').textContent='مدفوع '+money(paidSum)+' · الباقي '+money(grand-paidSum);
+  var pt=parseNum((document.getElementById('pt')||{}).value);
+  var total=0;
+  if(CUR_SID==='khairat'){
+    var kg=parseNum((document.getElementById('assocKg')||{}).value);
+    var kt=document.getElementById('assocKgTons');
+    if(kt) kt.textContent=tonsText(kg);
+    total=Math.round((kg/1000)*pt*100)/100;
+  } else {
+    var agreed=parseNum((document.getElementById('agreed')||{}).value);
+    var sum=0;
+    rowEls().forEach(function(card,idx){
+      var hb=card.querySelector('.rowhead b');
+      if(hb) hb.textContent='المجموعة '+(ROW_ORD[idx]||(idx+1));
+      card.setAttribute('data-row', idx+1);
+      var kgr=parseNum((card.querySelector('.rowkg')||{}).value);
+      var tn=card.querySelector('.rowton');
+      if(tn) tn.textContent=tonsText(kgr);
+      sum+=(kgr/1000)*pt;
+    });
+    total = agreed>0 ? agreed : Math.round(sum*100)/100;
   }
+  var paid=parseNum((document.getElementById('paidAll')||{}).value);
+  var lt=document.getElementById('loadTotal'); if(lt) lt.textContent=money(total);
+  var lr=document.getElementById('loadRest');
+  if(lr){ lr.textContent=money(total-paid); lr.classList.toggle('warn', (total-paid)<0); }
 }
 function saveLoad(){
   var date=dispToISO(document.getElementById('d').value);
@@ -1104,55 +1130,81 @@ function saveLoad(){
   var works=workPicked();
   if(!works.length){ toast('اختار نوع الشغل'); return; }
   var sp=supplyById(CUR_SID||'khairat');
-  var pt=parseNum(document.getElementById('pt').value);
-  var cards=rowEls();
-  if(!cards.length){ toast('ضيف مجموعة واحدة على الأقل'); return; }
-  var rows=[], missingGroup=false, missingKg=false, missingMoney=false;
-  cards.forEach(function(card){
-    var sel=card.querySelector('.rowgroup');
-    var gid=sel.value, nm='';
-    if(gid==='__new'){ nm=card.querySelector('.rowgname').value.trim(); if(!nm) missingGroup=true; }
-    var c=rowCalc(card);
-    if(!(c.kg>0)) missingKg=true;
-    if(!(c.agreed>0) && !(c.pt>0)) missingMoney=true;
-    rows.push({card:card, gid:gid, newName:nm, c:c});
-  });
-  if(missingGroup){ toast('اكتب اسم المجموعة الناقصة'); return; }
-  if(missingKg){ toast('اكتب وزن كل مجموعة بالكيلو'); return; }
-  if(missingMoney){ toast('اكتب سعر الطن أو مبلغ مقطوع للمجموعة'); document.getElementById('pt').focus(); return; }
-  var loadId=uid();
+  var pt=parseNum((document.getElementById('pt')||{}).value);
+  var paidAll=parseNum((document.getElementById('paidAll')||{}).value);
   var note=document.getElementById('note').value.trim();
   var driver=document.getElementById('driver').value.trim();
   var car=document.getElementById('car').value.trim();
-  var person=document.getElementById('person').value.trim();
   var extra=document.getElementById('extra').value.trim();
-  var assocKgEl=document.getElementById('assocKg');
-  var assocKg=assocKgEl?parseNum(assocKgEl.value):0;
-  var lastGid='';
-  rows.forEach(function(r){
-    var gid=r.gid;
-    if(gid==='__new'){
-      var g={id:uid(), name:r.newName, createdAt:Date.now()};
-      DB.groups.push(g); gid=g.id;
+  var ib=document.getElementById('ibrayaBtn');
+  var ibraya = !!(ib && ib.classList.contains('on'));
+  var loadId=uid(), out=[], person='', gnameKh='';
+
+  if(sp.id==='khairat'){
+    gnameKh=document.getElementById('assocName').value.trim();
+    if(!gnameKh){ toast('اكتب اسم الجمعية'); document.getElementById('assocName').focus(); return; }
+    var kg=parseNum(document.getElementById('assocKg').value);
+    if(!(kg>0)){ toast('اكتب الوزن الإجمالي للجمعية'); document.getElementById('assocKg').focus(); return; }
+    if(!(pt>0)){ toast('اكتب سعر الطن'); document.getElementById('pt').focus(); return; }
+    var total=Math.round((kg/1000)*pt*100)/100;
+    person=gnameKh;
+    out.push({gname:gnameKh, kg:kg, agreed:0, total:total, paid:paidAll});
+  } else {
+    person=document.getElementById('person').value.trim();
+    if(!person){ toast('اكتب '+sp.person); document.getElementById('person').focus(); return; }
+    var rows=readRows();
+    if(!rows.length){ toast('ضيف مجموعة واحدة على الأقل'); return; }
+    var badName=false, badKg=false;
+    rows.forEach(function(r){ if(r.gid==='__new' && !r.name) badName=true; if(!(r.kg>0)) badKg=true; });
+    if(badName){ toast('اكتب اسم كل مجموعة'); return; }
+    if(badKg){ toast('اكتب وزن كل مجموعة بالكيلو'); return; }
+    var agreed=parseNum((document.getElementById('agreed')||{}).value);
+    if(!(agreed>0) && !(pt>0)){ toast('اكتب سعر الطن أو مبلغ مقطوع'); document.getElementById('pt').focus(); return; }
+    var sumKg=0;
+    rows.forEach(function(r){ sumKg+=r.kg; });
+    var rowsTotal=Math.round((sumKg/1000)*pt*100)/100;
+    var totalAll = agreed>0 ? agreed : rowsTotal;
+    var amounts=rows.map(function(r){
+      if(agreed>0){ return sumKg>0 ? Math.round(totalAll*(r.kg/sumKg)) : 0; }
+      return Math.round((r.kg/1000)*pt*100)/100;
+    });
+    var dsum=amounts.reduce(function(a,b){return a+b;},0);
+    amounts[amounts.length-1]=Math.round(amounts[amounts.length-1]+(totalAll-dsum));
+    var pays=amounts.map(function(a){ return totalAll>0 ? Math.round(paidAll*(a/totalAll)) : 0; });
+    var psum=pays.reduce(function(a,b){return a+b;},0);
+    pays[pays.length-1]=Math.round(pays[pays.length-1]+(paidAll-psum));
+    rows.forEach(function(r,i){
+      out.push({gid:r.gid, gname:r.name, kg:r.kg, agreed:(agreed>0? amounts[i] : 0), total:amounts[i], paid:pays[i]});
+    });
+  }
+
+  out.forEach(function(o){
+    var gid=o.gid;
+    if(!gid){
+      var g=groupByName(o.gname);
+      if(!g){ g={id:uid(), name:o.gname, createdAt:Date.now()}; DB.groups.push(g); }
+      gid=g.id;
+    } else if(o.gname && o.gid==='__new'){
+      var g2={id:uid(), name:o.gname, createdAt:Date.now()}; DB.groups.push(g2); gid=g2.id;
     }
-    var g=groupById(gid);
-    lastGid=gid;
+    var gg=groupById(gid);
     DB.moves.push({
       id:uid(), no:nextNo(), loadId:loadId, groupId:gid, kind:'load', date:date,
       supply:sp.id, supplyLabel:sp.label,
-      person:person, extra:extra, assocKg:assocKg, driver:driver, car:car,
-      groupName:g?g.name:'',
+      person:person, extra:extra, driver:driver, car:car, ibraya:ibraya,
+      groupName:gg?gg.name:(o.gname||''),
       works:works, work:workLabel(works),
-      kg:r.c.kg, pricePerTon:r.c.pt, agreed:r.c.agreed,
-      total:r.c.total, paid:r.c.paid,
+      kg:o.kg, pricePerTon:pt, agreed:o.agreed,
+      total:o.total, paid:o.paid,
       note:note, createdAt:Date.now()
     });
   });
   save();
-  go('#/group/'+lastGid);
+  go('#/group/'+DB.moves[DB.moves.length-1].groupId);
   render();
-  toast(rows.length>1 ? 'تم تسجيل الحمولة لـ'+rows.length+' مجموعات' : 'تم تسجيل الحمولة');
+  toast(out.length>1 ? 'تم تسجيل الحركة لـ'+out.length+' مجموعات' : 'تم تسجيل الحركة');
 }
+
 function savePay(gid){
   var amt=parseNum(document.getElementById('amt').value);
   if(!(amt>0)){ toast('اكتب المبلغ'); document.getElementById('amt').focus(); return; }
@@ -1167,22 +1219,19 @@ function savePay(gid){
   save();
   go('#/group/'+gid); render(); toast('تم تسجيل الدفعة');
 }
+function bindRow(card){
+  card.querySelectorAll('input,select').forEach(function(el){ el.addEventListener('input',updateLive); });
+  var sel=card.querySelector('.rowgroup');
+  if(sel) sel.addEventListener('change',function(ev){
+    var gn=card.querySelector('.rowgname');
+    if(gn) gn.style.display = ev.target.value==='__new' ? 'block' : 'none';
+  });
+}
 function wireLoad(){
-  function bind(el){
-    el.addEventListener('input',updateLive);
-    el.addEventListener('change',function(ev){
-      if(ev.target.classList.contains('rowgroup')){
-        var gn=el.querySelector('.rowgname');
-        gn.style.display = ev.target.value==='__new' ? 'block' : 'none';
-      }
-    });
-  }
-  rowEls().forEach(bind);
-  var pt=document.getElementById('pt'); if(pt) pt.addEventListener('input',updateLive);
-  var ak=document.getElementById('assocKg');
-  if(ak) ak.addEventListener('input',function(){
-    var el=document.getElementById('assocKgTons');
-    if(el) el.textContent=tonsText(parseNum(ak.value));
+  rowEls().forEach(bindRow);
+  ['pt','paidAll','assocKg','agreed'].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el) el.addEventListener('input',updateLive);
   });
   updateLive();
 }
@@ -1251,10 +1300,7 @@ document.addEventListener('click',function(ev){
       list.insertAdjacentHTML('beforeend', rowHtml('', rowEls().length+1));
       var cards=rowEls();
       var last=cards[cards.length-1];
-      last.querySelectorAll('input,select').forEach(function(el){ el.addEventListener('input',updateLive); });
-      last.querySelector('.rowgroup').addEventListener('change',function(ev){
-        last.querySelector('.rowgname').style.display = ev.target.value==='__new'?'block':'none';
-      });
+      bindRow(last);
       updateLive();
       last.scrollIntoView({behavior:'smooth',block:'center'});
     }
@@ -1271,6 +1317,7 @@ document.addEventListener('click',function(ev){
       updateLive();
       toast('تم تثبيت سعر الطن '+money(pv));
     }
+    else if(act==='toggle-ibraya'){ el.classList.toggle('on'); }
     else if(act==='pick-work'){
       el.classList.toggle('on');
       updateLive();
