@@ -527,12 +527,13 @@ var ROW_ORD=['الأولى','التانية','التالتة','الرابعة','
 var rowSeq=0;
 function rowHtml(preset,i){
   i = i || 1;
+  var needName = !DB.groups.length || preset==='__new';
   var gopts=DB.groups.map(function(g){ return '<option value="'+g.id+'"'+(preset===g.id?' selected':'')+'>'+esc(g.name)+'</option>'; }).join('');
   return '<div class="rowcard" data-row="'+i+'">'+
     '<div class="rowhead"><b>المجموعة '+(ROW_ORD[(i-1)%ROW_ORD.length]||i)+'</b>'+
       '<button type="button" class="del" data-act="del-row" data-row="'+i+'" aria-label="شيل المجموعة">×</button></div>'+
     '<select class="inp rowgroup">'+gopts+'<option value="__new"'+(DB.groups.length?'':' selected')+'>+ مجموعة جديدة</option></select>'+
-    '<input class="inp rowgname" placeholder="اكتب اسم المجموعة أو راس المجموعة" style="display:none;margin-top:8px">'+
+    '<input class="inp rowgname" placeholder="اكتب اسم المجموعة أو راس المجموعة" style="display:'+(needName?'block':'none')+';margin-top:8px">'+
     '<div class="row2" style="margin-top:10px">'+
       '<div><label class="f" style="margin-top:0">وزن المجموعة (كيلو)</label>'+
         '<input class="inp rowkg" inputmode="decimal" placeholder="0"><div class="conv rowton">0 طن</div></div>'+
