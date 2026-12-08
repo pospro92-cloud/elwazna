@@ -188,6 +188,14 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 .mvnote{font-size:13px;color:var(--muted);margin-top:8px;background:#FAF8F3;border-radius:8px;padding:8px 10px}
 .mv.pay .sum{grid-template-columns:1fr}
 .mv.pay .sum b{color:var(--green);font-size:17px}
+.switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:16px}
+.switchrow .swt{font-size:15.5px;font-weight:600;color:#33443B}
+.switchrow .sws{font-size:13px;color:var(--muted);margin-top:2px}
+.switch{width:52px;height:30px;flex:0 0 52px;border-radius:999px;background:#D3D7D0;border:0;position:relative;cursor:pointer;padding:0;transition:background .15s}
+.switch span{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.switch.on{background:var(--green)}
+.switch.on span{right:25px}
+.inp:disabled{background:#F1EEE7;color:#98A29A}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
@@ -241,7 +249,14 @@ var SUPPLIES=[
   {id:'amlk', label:'توريد أراضي الملاك', person:'صاحب الأرض'}
 ];
 function supplyById(id){ for(var i=0;i<SUPPLIES.length;i++){ if(SUPPLIES[i].id===id) return SUPPLIES[i]; } return SUPPLIES[0]; }
+var WORKS=['كسر','نظافة','شحن'];
 var DEFAULT_WORK='شامل (كسر + نظافة + شحن)';
+function workLabel(list){
+  list = list || [];
+  if(!list.length) return '';
+  if(list.length===WORKS.length) return DEFAULT_WORK;
+  return list.join(' + ');
+}
 
 /* ===== أدوات ===== */
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -402,7 +417,7 @@ function loadCard(m){
       '<div><span>'+esc(sp.person)+'</span><b>'+esc(m.person||'—')+'</b></div>'+
       '<div><span>السائق / السيارة</span><b>'+esc([m.driver,m.car].filter(Boolean).join(' · ')||'—')+'</b></div>'+
       '<div><span>المجموعة / راس المجموعة</span><b>'+esc(m.groupName||'')+'</b></div>'+
-      '<div><span>نوع الشغل</span><b>'+esc(m.work||DEFAULT_WORK)+'</b></div>'+
+      '<div><span>نوع الشغل</span><b>'+esc(moveWork(m))+'</b></div>'+
       '<div><span>الوزن</span><b>'+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')</b></div>'+
       '<div><span>الحساب</span><b>'+(m.agreed>0?('سعر متفق عليه '+money(m.agreed)):(money(m.pricePerTon||0)+' للطن'))+'</b></div>'+
     '</div>'+
@@ -481,9 +496,11 @@ function viewLoad(presetGroup){
       '<select id="g">'+gopts+'<option value="__new"'+(DB.groups.length?'':' selected')+'>+ مجموعة جديدة</option></select>'+
       '<input class="inp" id="gname" placeholder="اكتب اسم المجموعة أو راس المجموعة" style="margin-top:10px;display:none">'+
 
-      '<label class="f" for="work">نوع الشغل</label>'+
-      '<input class="inp" id="work" list="workList" value="'+esc(DEFAULT_WORK)+'">'+
-      '<datalist id="workList">'+workOptions()+'</datalist>'+
+      '<label class="f">نوع الشغل</label>'+
+      '<div class="chips" id="workChips">'+WORKS.map(function(w){
+        return '<button type="button" class="chip on" data-act="pick-work" data-work="'+w+'">'+w+'</button>';
+      }).join('')+'</div>'+
+      '<div class="conv" id="workHint">'+esc(DEFAULT_WORK)+'</div>'+
 
       '<label class="f" for="kg">وزن المجموعة بالكيلو</label>'+
       '<input class="inp" id="kg" inputmode="decimal" placeholder="0">'+
@@ -491,10 +508,16 @@ function viewLoad(presetGroup){
 
       '<label class="f" for="pt">سعر الطن بالجنيه</label>'+
       '<input class="inp" id="pt" inputmode="decimal" placeholder="0">'+
+      '<div class="hint" id="ptNote" style="display:none">سعر الطن ملغي، الحساب بالمبلغ المقطوع.</div>'+
 
-      '<label class="f" for="agreed">السعر المتفق عليه <em>(اختياري، مبلغ مقطوع)</em></label>'+
-      '<input class="inp" id="agreed" inputmode="decimal" placeholder="سيبه فاضي لو الحساب بالطن">'+
-      '<div class="hint">لو كتبت مبلغ مقطوع، هو اللي يحسب الإجمالي وسعر الطن يبقى ملغي.</div>'+
+      '<div class="switchrow">'+
+        '<div><div class="swt">السعر المتفق عليه</div><div class="sws">مبلغ مقطوع بدل حساب الطن</div></div>'+
+        '<button type="button" class="switch" id="agreedSwitch" data-act="toggle-agreed" aria-pressed="false" aria-label="السعر المتفق عليه"><span></span></button>'+
+      '</div>'+
+      '<div id="agreedWrap" style="display:none">'+
+        '<label class="f" for="agreed">المبلغ المقطوع <em>(ج.م)</em></label>'+
+        '<input class="inp" id="agreed" inputmode="decimal" placeholder="0">'+
+      '</div>'+
 
       '<div class="live" id="liveBox" style="margin-top:16px"><span class="t" id="liveLabel">الإجمالي</span><span class="v" id="liveTotal">0 ج.م</span></div>'+
 
@@ -508,14 +531,6 @@ function viewLoad(presetGroup){
     '</div></form>';
   setBar('<button class="btn primary" data-act="save-load">حفظ الحمولة</button>');
   return h;
-}
-function workOptions(){
-  var seen={}, out=[];
-  out.push('<option value="'+esc(DEFAULT_WORK)+'"></option>');
-  DB.moves.forEach(function(m){
-    if(m.kind==='load'&&m.work&&!seen[m.work]&&m.work!==DEFAULT_WORK){ seen[m.work]=1; out.push('<option value="'+esc(m.work)+'"></option>'); }
-  });
-  return out.join('');
 }
 function viewPay(gid){
   var g=groupById(gid); if(!g){ go('#/'); return ''; }
@@ -637,7 +652,7 @@ function statementText(gid){
       var drv=[m.driver,m.car].filter(Boolean).join(' · ');
       if(drv) L.push('السائق / السيارة: '+drv);
       if(m.groupName) L.push('المجموعة: '+m.groupName);
-      L.push('نوع الشغل: '+(m.work||DEFAULT_WORK));
+      L.push('نوع الشغل: '+moveWork(m));
       L.push('الوزن: '+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')');
       if(m.agreed>0) L.push('سعر متفق عليه: '+money(m.agreed));
       else L.push('سعر الطن: '+money(m.pricePerTon||0));
@@ -675,20 +690,29 @@ function shareStatement(gid){
 }
 
 /* ===== الحفظ ===== */
+function agreedOn(){ var sw=document.getElementById('agreedSwitch'); return !!(sw && sw.classList.contains('on')); }
 function calcLoad(){
   var kg=parseNum(document.getElementById('kg').value);
   var pt=parseNum(document.getElementById('pt').value);
-  var agreed=parseNum(document.getElementById('agreed').value);
+  var on=agreedOn();
+  var agreed=on?parseNum(document.getElementById('agreed').value):0;
   var paid=parseNum(document.getElementById('paid').value);
-  var total = agreed>0 ? agreed : Math.round((kg/1000)*pt*100)/100;
-  return {kg:kg,pt:pt,agreed:agreed,paid:paid,total:total,rest:Math.round((total-paid)*100)/100};
+  var total = on ? agreed : Math.round((kg/1000)*pt*100)/100;
+  return {kg:kg,pt:pt,agreed:agreed,on:on,paid:paid,total:total,rest:Math.round((total-paid)*100)/100};
+}
+function moveWork(m){
+  if(m.works && m.works.length) return workLabel(m.works);
+  return m.work || DEFAULT_WORK;
 }
 function saveLoad(){
   var date=dispToISO(document.getElementById('d').value);
   if(!date){ toast('اكتب التاريخ صح: يوم/شهر/سنة'); document.getElementById('d').focus(); return; }
   var c=calcLoad();
   if(!(c.kg>0)){ toast('اكتب وزن المجموعة بالكيلو'); document.getElementById('kg').focus(); return; }
-  if(!(c.agreed>0) && !(c.pt>0)){ toast('اكتب سعر الطن أو السعر المتفق عليه'); document.getElementById('pt').focus(); return; }
+  if(c.on && !(c.agreed>0)){ toast('اكتب المبلغ المقطوع'); document.getElementById('agreed').focus(); return; }
+  if(!c.on && !(c.pt>0)){ toast('اكتب سعر الطن'); document.getElementById('pt').focus(); return; }
+  var works=workPicked();
+  if(!works.length){ toast('اختار نوع الشغل'); return; }
   var sel=document.getElementById('g'), gid=sel.value;
   if(gid==='__new'){
     var nm=document.getElementById('gname').value.trim();
@@ -706,7 +730,7 @@ function saveLoad(){
     driver:document.getElementById('driver').value.trim(),
     car:document.getElementById('car').value.trim(),
     groupName:g?g.name:'',
-    work:document.getElementById('work').value.trim()||DEFAULT_WORK,
+    works:works, work:workLabel(works),
     kg:c.kg, pricePerTon:c.pt, agreed:c.agreed,
     total:c.total, paid:c.paid,
     note:document.getElementById('note').value.trim(),
@@ -731,11 +755,16 @@ function savePay(gid){
   save();
   go('#/group/'+gid); render(); toast('تم تسجيل الدفعة');
 }
+function workPicked(){
+  return Array.prototype.slice.call(document.querySelectorAll('#workChips .chip.on')).map(function(b){ return b.getAttribute('data-work'); });
+}
 function updateLive(){
   var c=calcLoad();
   document.getElementById('tonHint').textContent=num(c.kg/1000)+' طن';
+  var wh=document.getElementById('workHint');
+  if(wh) wh.textContent = workPicked().length? workLabel(workPicked()) : 'اختار نوع واحد على الأقل';
   document.getElementById('liveTotal').textContent=money(c.total);
-  document.getElementById('liveLabel').textContent = c.agreed>0 ? 'الإجمالي (السعر المتفق عليه)' : 'الإجمالي';
+  document.getElementById('liveLabel').textContent = c.on ? 'الإجمالي (مبلغ مقطوع)' : 'الإجمالي (وزن × سعر الطن)';
   var rb=document.getElementById('restBox');
   document.getElementById('liveRest').textContent=money(c.rest);
   rb.classList.toggle('warn', c.rest<0);
@@ -796,6 +825,23 @@ document.addEventListener('click',function(ev){
       var sp=supplyById(sid);
       document.getElementById('personLabel').textContent=sp.person;
       document.getElementById('person').placeholder=sp.person;
+    }
+    else if(act==='pick-work'){
+      el.classList.toggle('on');
+      updateLive();
+    }
+    else if(act==='toggle-agreed'){
+      var sw=document.getElementById('agreedSwitch');
+      var on=!sw.classList.contains('on');
+      sw.classList.toggle('on',on);
+      sw.setAttribute('aria-pressed',on?'true':'false');
+      document.getElementById('agreedWrap').style.display=on?'block':'none';
+      document.getElementById('ptNote').style.display=on?'block':'none';
+      var pt=document.getElementById('pt');
+      pt.disabled=on;
+      if(on){ pt.value=''; setTimeout(function(){ var a=document.getElementById('agreed'); if(a) a.focus(); },60); }
+      else { document.getElementById('agreed').value=''; }
+      updateLive();
     }
     else if(act==='save-load'){ saveLoad(); }
     else if(act==='save-pay'){ savePay(id); }
