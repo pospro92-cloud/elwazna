@@ -156,6 +156,38 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .warnbox{background:#FFF4E0;border:1px solid #F0DCB4;color:var(--amber);border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
 .muted{color:var(--muted)}
+
+.opt{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:right;
+  background:var(--card);border:1.5px solid var(--line);border-radius:12px;
+  padding:12px 14px;min-height:52px;font:inherit;font-size:15.5px;font-weight:600;color:#33443B;
+  cursor:pointer;margin-bottom:8px
+}
+.opt .tick{
+  width:22px;height:22px;flex:0 0 22px;border-radius:50%;border:2px solid #C9D2CB;
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:transparent
+}
+.opt.on{background:var(--green-soft);border-color:#9FCBB0;color:var(--green-d)}
+.opt.on .tick{background:var(--green);border-color:var(--green);color:#fff}
+.conv{font-size:14px;color:var(--green-d);font-weight:700;margin:6px 2px 0}
+.mv{display:block;padding:14px 14px 12px;border-bottom:1px solid var(--line)}
+.mv:last-child{border-bottom:0}
+.mvh{display:flex;align-items:flex-start;gap:10px}
+.mvh .h1{flex:1;min-width:0}
+.mvh .h1 b{display:block;font-size:16.5px;font-weight:700;line-height:1.35}
+.mvh .h1 small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.kv{display:grid;grid-template-columns:1fr;gap:4px;margin:10px 0 0}
+.kv div{display:flex;gap:8px;font-size:14px;line-height:1.5}
+.kv span{color:var(--muted);flex:0 0 46%;min-width:0}
+.kv b{font-weight:600;color:#24332B;flex:1;min-width:0}
+.sum{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+.sum div{text-align:center}
+.sum span{display:block;font-size:12px;color:var(--muted)}
+.sum b{display:block;font-size:15px;font-weight:800;direction:ltr;margin-top:2px}
+.sum b.rem{color:var(--green-d)}
+.mvnote{font-size:13px;color:var(--muted);margin-top:8px;background:#FAF8F3;border-radius:8px;padding:8px 10px}
+.mv.pay .sum{grid-template-columns:1fr}
+.mv.pay .sum b{color:var(--green);font-size:17px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
@@ -184,6 +216,13 @@ function load(){
     var d = JSON.parse(raw);
     d.groups = Array.isArray(d.groups)?d.groups:[];
     d.moves  = Array.isArray(d.moves)?d.moves:[];
+    d.moves.forEach(function(m){
+      if(m.kind==='load'){
+        if(m.kg==null) m.kg = Math.round((m.tons||0)*1000);
+        if(m.pricePerTon==null) m.pricePerTon = m.price||0;
+        if(m.agreed==null) m.agreed = 0;
+      }
+    });
     return d;
   }catch(e){ return {groups:[],moves:[]}; }
 }
@@ -193,6 +232,16 @@ function save(){
   catch(e){ storageOK=false; memStore=raw; toast('مش قادر أحفظ على الجهاز، البيانات في الذاكرة بس'); }
 }
 var DB = load();
+
+
+/* ===== أنواع التوريد ===== */
+var SUPPLIES=[
+  {id:'khairat', label:'توريد جمعية وادي الخيرات', person:'اسم المزارع'},
+  {id:'gam3eyat', label:'توريد الجمعيات الزراعية', person:'اسم المستأجر'},
+  {id:'amlk', label:'توريد أراضي الملاك', person:'صاحب الأرض'}
+];
+function supplyById(id){ for(var i=0;i<SUPPLIES.length;i++){ if(SUPPLIES[i].id===id) return SUPPLIES[i]; } return SUPPLIES[0]; }
+var DEFAULT_WORK='شامل (كسر + نظافة + شحن)';
 
 /* ===== أدوات ===== */
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -230,11 +279,13 @@ function movesOf(gid){ return DB.moves.filter(function(m){return m.groupId===gid
 function moveEffect(m){ return m.kind==='load' ? (m.total - m.paid) : -m.amount; }
 function balanceOf(gid){ return movesOf(gid).reduce(function(s,m){return s+moveEffect(m);},0); }
 function totalsOf(gid){
-  var t={tons:0,amount:0,paid:0,remaining:0,count:0,loads:0,pays:0};
+  var t={kg:0,tons:0,amount:0,paid:0,remaining:0,count:0,loads:0,pays:0};
   movesOf(gid).forEach(function(m){
     t.count++;
-    if(m.kind==='load'){ t.loads++; t.tons+=m.tons; t.amount+=m.total; t.paid+=m.paid; }
-    else { t.pays++; t.paid+=m.amount; }
+    if(m.kind==='load'){
+      t.loads++; t.kg += (m.kg||0); t.tons += (m.kg||0)/1000;
+      t.amount += m.total; t.paid += m.paid;
+    } else { t.pays++; t.paid += m.amount; }
   });
   t.remaining = t.amount - t.paid;
   return t;
@@ -340,23 +391,37 @@ function viewHome(){
 }
 
 /* ===== كشف المجموعة ===== */
-function moveTitle(m){
-  if(m.kind==='pay') return 'دفعة نقدية';
-  var parts=[];
-  if(m.supply) parts.push(m.supply);
-  return 'حمولة'+(parts.length?' · '+parts[0]:'');
+function kgText(kg){ return num(kg)+' كجم'; }
+function tonsText(kg){ return num(kg/1000)+' طن'; }
+function loadCard(m){
+  var sp=supplyById(m.supply);
+  var h='<div class="mv load">'+
+    '<div class="mvh"><div class="h1"><b>'+esc(sp.label)+'</b><small>'+isoToDisp(m.date)+'</small></div>'+
+    '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></div>'+
+    '<div class="kv">'+
+      '<div><span>'+esc(sp.person)+'</span><b>'+esc(m.person||'—')+'</b></div>'+
+      '<div><span>السائق / السيارة</span><b>'+esc([m.driver,m.car].filter(Boolean).join(' · ')||'—')+'</b></div>'+
+      '<div><span>المجموعة / راس المجموعة</span><b>'+esc(m.groupName||'')+'</b></div>'+
+      '<div><span>نوع الشغل</span><b>'+esc(m.work||DEFAULT_WORK)+'</b></div>'+
+      '<div><span>الوزن</span><b>'+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')</b></div>'+
+      '<div><span>الحساب</span><b>'+(m.agreed>0?('سعر متفق عليه '+money(m.agreed)):(money(m.pricePerTon||0)+' للطن'))+'</b></div>'+
+    '</div>'+
+    '<div class="sum">'+
+      '<div><span>الإجمالي</span><b>'+money(m.total)+'</b></div>'+
+      '<div><span>المدفوع</span><b>'+money(m.paid)+'</b></div>'+
+      '<div><span>الباقي</span><b class="rem">'+money(m.total-m.paid)+'</b></div>'+
+    '</div>'+
+    (m.note?'<div class="mvnote">'+esc(m.note)+'</div>':'')+
+  '</div>';
+  return h;
 }
-function moveSub(m){
-  if(m.kind==='pay') return (m.note? esc(m.note) : 'دفعة على الحساب');
-  return tons(m.tons)+' × '+money(m.price);
-}
-function moveExtra(m){
-  if(m.kind==='pay') return '';
-  var bits=[];
-  if(m.truck) bits.push('عربية '+esc(m.truck));
-  if(m.farmer) bits.push(esc(m.farmer));
-  if(m.note) bits.push(esc(m.note));
-  return bits.join(' · ');
+function payCard(m){
+  return '<div class="mv pay">'+
+    '<div class="mvh"><div class="h1"><b>دفعة نقدية</b><small>'+isoToDisp(m.date)+'</small></div>'+
+    '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></div>'+
+    '<div class="sum"><div><b>'+money(m.amount)+'</b></div></div>'+
+    (m.note?'<div class="mvnote">'+esc(m.note)+'</div>':'')+
+  '</div>';
 }
 function viewGroup(id){
   var g=groupById(id);
@@ -364,7 +429,7 @@ function viewGroup(id){
   var t=totalsOf(id);
   setTop({title:g.name, sub:'كشف الحساب', back:true, noMenu:true});
   var html='<div class="stats">'+
-    '<div class="stat"><div class="k">إجمالي الأطنان</div><div class="v">'+num(t.tons)+' طن</div></div>'+
+    '<div class="stat"><div class="k">إجمالي الوزن</div><div class="v">'+kgText(t.kg)+'<small style="display:block;font-size:12px;color:var(--muted);font-weight:600">'+tonsText(t.kg)+'</small></div></div>'+
     '<div class="stat"><div class="k">إجمالي المبلغ</div><div class="v">'+money(t.amount)+'</div></div>'+
     '<div class="stat"><div class="k">المدفوع</div><div class="v">'+money(t.paid)+'</div></div>'+
     '<div class="stat hi"><div class="k">الباقي</div><div class="v">'+money(t.remaining)+'</div></div>'+
@@ -378,13 +443,7 @@ function viewGroup(id){
     var lastDay=null;
     ms.forEach(function(m){
       if(m.date!==lastDay){ html+='<div class="daygroup">'+isoToDisp(m.date)+'</div>'; lastDay=m.date; }
-      var extra=moveExtra(m);
-      html+='<div class="mv '+(m.kind==='pay'?'pay':'load')+'">'+
-        '<div class="body"><div class="t1">'+esc(moveTitle(m))+'</div><div class="t2">'+moveSub(m)+'</div>'+(extra?'<div class="t3">'+extra+'</div>':'')+'</div>'+
-        '<div class="amt"><b>'+(m.kind==='pay'?'-':'')+money(m.kind==='pay'?m.amount:m.total)+'</b>'+
-        '<small>'+(m.kind==='pay'?'دفعة':(m.paid>0?'مدفوع '+money(m.paid):'كلها آجل'))+'</small></div>'+
-        '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button>'+
-      '</div>';
+      html += (m.kind==='pay'? payCard(m) : loadCard(m));
     });
     html+='</div>';
   }
@@ -400,45 +459,62 @@ function viewLoad(presetGroup){
   var gopts=DB.groups.map(function(g){ return '<option value="'+g.id+'"'+(presetGroup===g.id?' selected':'')+'>'+esc(g.name)+'</option>'; }).join('');
   var h='<form id="loadForm" novalidate>'+
     '<div class="card" style="padding:16px 16px 18px">'+
+      '<label class="f" style="margin-top:0">نوع التوريد</label>'+
+      '<div id="supplyOpts">'+SUPPLIES.map(function(sp,i){
+        return '<button type="button" class="opt'+(i===0?' on':'')+'" data-act="pick-supply" data-supply="'+sp.id+'"><span class="tick">✓</span><span>'+sp.label+'</span></button>';
+      }).join('')+'</div>'+
+
       '<label class="f" for="d">التاريخ</label>'+
-      '<input class="inp" id="d" name="date" inputmode="numeric" value="'+isoToDisp(today)+'" placeholder="يوم/شهر/سنة">'+
+      '<input class="inp" id="d" inputmode="numeric" value="'+isoToDisp(today)+'" placeholder="يوم/شهر/سنة">'+
       '<div class="chips"><button type="button" class="chip" data-act="date-today">اليوم</button><button type="button" class="chip" data-act="date-yesterday">أمس</button></div>'+
 
-      '<label class="f" for="g">المجموعة أو العربية</label>'+
-      '<select id="g" name="group">'+gopts+'<option value="__new"'+(DB.groups.length?'':' selected')+'>+ مجموعة جديدة</option></select>'+
-      '<input class="inp" id="gname" name="groupName" placeholder="اسم المجموعة أو رقم العربية" style="margin-top:10px;display:none">'+
+      '<label class="f" for="person" id="personLabel">اسم المزارع</label>'+
+      '<input class="inp" id="person" placeholder="اسم المزارع">'+
 
-      '<div class="row2">'+
-        '<div><label class="f" for="w">الوزن <em>(طن)</em></label><input class="inp" id="w" name="tons" inputmode="decimal" placeholder="0"></div>'+
-        '<div><label class="f" for="p">سعر الطن <em>(ج.م)</em></label><input class="inp" id="p" name="price" inputmode="decimal" placeholder="0"></div>'+
-      '</div>'+
+      '<label class="f" for="driver">اسم السائق <em>(اختياري)</em></label>'+
+      '<input class="inp" id="driver" placeholder="اسم السائق">'+
 
-      '<div class="live" id="liveBox"><span class="t">إجمالي الحمولة</span><span class="v" id="liveTotal">0 ج.م</span></div>'+
+      '<label class="f" for="car">رقم السيارة <em>(اختياري)</em></label>'+
+      '<input class="inp" id="car" placeholder="مثال: 4721 أ ب ج">'+
 
-      '<label class="f" for="paid">كاش مدفوع دلوقتي <em>(اختياري)</em></label>'+
-      '<input class="inp" id="paid" name="paid" inputmode="decimal" placeholder="0" value="">'+
+      '<label class="f" for="g">اسم المجموعة / راس المجموعة</label>'+
+      '<select id="g">'+gopts+'<option value="__new"'+(DB.groups.length?'':' selected')+'>+ مجموعة جديدة</option></select>'+
+      '<input class="inp" id="gname" placeholder="اكتب اسم المجموعة أو راس المجموعة" style="margin-top:10px;display:none">'+
 
-      '<div class="live" id="restBox" style="margin-top:14px"><span class="t">الباقي بعد الحمولة دي</span><span class="v" id="liveRest">0 ج.م</span></div>'+
+      '<label class="f" for="work">نوع الشغل</label>'+
+      '<input class="inp" id="work" list="workList" value="'+esc(DEFAULT_WORK)+'">'+
+      '<datalist id="workList">'+workOptions()+'</datalist>'+
 
-      '<label class="f" for="truck">رقم العربية أو اللوحة <em>(اختياري)</em></label>'+
-      '<input class="inp" id="truck" name="truck" placeholder="مثال: 1234 أ ب ج">'+
+      '<label class="f" for="kg">وزن المجموعة بالكيلو</label>'+
+      '<input class="inp" id="kg" inputmode="decimal" placeholder="0">'+
+      '<div class="conv" id="tonHint">0 طن</div>'+
 
-      '<label class="f" for="farmer">اسم الفلاح <em>(اختياري)</em></label>'+
-      '<input class="inp" id="farmer" name="farmer" placeholder="اسم المزارع أو التاجر">'+
+      '<label class="f" for="pt">سعر الطن بالجنيه</label>'+
+      '<input class="inp" id="pt" inputmode="decimal" placeholder="0">'+
 
-      '<label class="f" for="supply">نوع التوريد <em>(اختياري)</em></label>'+
-      '<input class="inp" id="supply" name="supply" list="supplyList" placeholder="قمح، ذرة، أرز، سماد...">'+
-      '<datalist id="supplyList">'+supplyOptions()+'</datalist>'+
+      '<label class="f" for="agreed">السعر المتفق عليه <em>(اختياري، مبلغ مقطوع)</em></label>'+
+      '<input class="inp" id="agreed" inputmode="decimal" placeholder="سيبه فاضي لو الحساب بالطن">'+
+      '<div class="hint">لو كتبت مبلغ مقطوع، هو اللي يحسب الإجمالي وسعر الطن يبقى ملغي.</div>'+
+
+      '<div class="live" id="liveBox" style="margin-top:16px"><span class="t" id="liveLabel">الإجمالي</span><span class="v" id="liveTotal">0 ج.م</span></div>'+
+
+      '<label class="f" for="paid">المدفوع دلوقتي <em>(اختياري)</em></label>'+
+      '<input class="inp" id="paid" inputmode="decimal" placeholder="0">'+
+
+      '<div class="live" id="restBox"><span class="t">الباقي بعد الحمولة دي</span><span class="v" id="liveRest">0 ج.م</span></div>'+
 
       '<label class="f" for="note">ملاحظة <em>(اختياري)</em></label>'+
-      '<textarea id="note" name="note" placeholder="أي تفاصيل تحب تفتكرها بعدين"></textarea>'+
+      '<textarea id="note" placeholder="أي تفاصيل تحب تفتكرها بعدين"></textarea>'+
     '</div></form>';
   setBar('<button class="btn primary" data-act="save-load">حفظ الحمولة</button>');
   return h;
 }
-function supplyOptions(){
+function workOptions(){
   var seen={}, out=[];
-  DB.moves.forEach(function(m){ if(m.kind==='load'&&m.supply&&!seen[m.supply]){ seen[m.supply]=1; out.push('<option value="'+esc(m.supply)+'"></option>'); } });
+  out.push('<option value="'+esc(DEFAULT_WORK)+'"></option>');
+  DB.moves.forEach(function(m){
+    if(m.kind==='load'&&m.work&&!seen[m.work]&&m.work!==DEFAULT_WORK){ seen[m.work]=1; out.push('<option value="'+esc(m.work)+'"></option>'); }
+  });
   return out.join('');
 }
 function viewPay(gid){
@@ -449,11 +525,11 @@ function viewPay(gid){
     '<div class="card" style="padding:16px 16px 18px">'+
       '<div class="live" style="margin:0 0 6px"><span class="t">الباقي على المجموعة</span><span class="v">'+money(bal)+'</span></div>'+
       '<label class="f" for="amt">المبلغ المدفوع <em>(ج.م)</em></label>'+
-      '<input class="inp" id="amt" name="amount" inputmode="decimal" placeholder="0" autofocus>'+
+      '<input class="inp" id="amt" name="amount" inputmode="decimal" placeholder="0">'+
       '<label class="f" for="pd">التاريخ</label>'+
       '<input class="inp" id="pd" name="date" inputmode="numeric" value="'+isoToDisp(todayISO())+'">'+
       '<label class="f" for="pn">ملاحظة <em>(اختياري)</em></label>'+
-      '<textarea id="pn" name="note" placeholder="مثال: دفعة من صاحب العربية"></textarea>'+
+      '<textarea id="pn" placeholder="مثال: دفعة من صاحب العربية"></textarea>'+
       '<div class="live" id="afterBox" style="margin-top:14px"><span class="t">الباقي بعد الدفعة</span><span class="v" id="afterPay">'+money(bal)+'</span></div>'+
     '</div></form>';
   setBar('<button class="btn primary" data-act="save-pay" data-id="'+gid+'">حفظ الدفعة</button>');
@@ -554,21 +630,22 @@ function statementText(gid){
       L.push(money(m.amount)+(m.note?' · '+m.note:''));
       L.push('');
     } else {
+      var sp=supplyById(m.supply);
       L.push('حمولة — '+isoToDisp(m.date));
-      var l1=[];
-      if(m.supply) l1.push(m.supply);
-      l1.push(tons(m.tons)+' × '+money(m.price));
-      l1.push('الإجمالي '+money(m.total));
-      L.push(l1.join(' · '));
-      var l2=['مدفوع '+money(m.paid)];
-      if(m.truck) l2.push('عربية '+m.truck);
-      if(m.farmer) l2.push(m.farmer);
-      if(m.note) l2.push(m.note);
-      L.push(l2.join(' · '));
+      L.push(sp.label);
+      if(m.person) L.push(sp.person+': '+m.person);
+      var drv=[m.driver,m.car].filter(Boolean).join(' · ');
+      if(drv) L.push('السائق / السيارة: '+drv);
+      if(m.groupName) L.push('المجموعة: '+m.groupName);
+      L.push('نوع الشغل: '+(m.work||DEFAULT_WORK));
+      L.push('الوزن: '+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')');
+      if(m.agreed>0) L.push('سعر متفق عليه: '+money(m.agreed));
+      else L.push('سعر الطن: '+money(m.pricePerTon||0));
+      L.push('الإجمالي: '+money(m.total)+' · المدفوع: '+money(m.paid)+' · الباقي: '+money(m.total-m.paid));
       L.push('');
     }
   });
-  L.push('إجمالي الأطنان: '+num(t.tons)+' طن');
+  L.push('إجمالي الوزن: '+kgText(t.kg)+' ('+tonsText(t.kg)+')');
   L.push('إجمالي المبلغ: '+money(t.amount));
   L.push('المدفوع: '+money(t.paid));
   L.push('*الباقي: '+money(t.remaining)+'*');
@@ -598,32 +675,40 @@ function shareStatement(gid){
 }
 
 /* ===== الحفظ ===== */
+function calcLoad(){
+  var kg=parseNum(document.getElementById('kg').value);
+  var pt=parseNum(document.getElementById('pt').value);
+  var agreed=parseNum(document.getElementById('agreed').value);
+  var paid=parseNum(document.getElementById('paid').value);
+  var total = agreed>0 ? agreed : Math.round((kg/1000)*pt*100)/100;
+  return {kg:kg,pt:pt,agreed:agreed,paid:paid,total:total,rest:Math.round((total-paid)*100)/100};
+}
 function saveLoad(){
   var date=dispToISO(document.getElementById('d').value);
   if(!date){ toast('اكتب التاريخ صح: يوم/شهر/سنة'); document.getElementById('d').focus(); return; }
-  var sel=document.getElementById('g');
-  var gid=sel.value, gname='';
+  var c=calcLoad();
+  if(!(c.kg>0)){ toast('اكتب وزن المجموعة بالكيلو'); document.getElementById('kg').focus(); return; }
+  if(!(c.agreed>0) && !(c.pt>0)){ toast('اكتب سعر الطن أو السعر المتفق عليه'); document.getElementById('pt').focus(); return; }
+  var sel=document.getElementById('g'), gid=sel.value;
   if(gid==='__new'){
-    gname=document.getElementById('gname').value.trim();
-    if(!gname){ toast('اكتب اسم المجموعة'); document.getElementById('gname').focus(); return; }
+    var nm=document.getElementById('gname').value.trim();
+    if(!nm){ toast('اكتب اسم المجموعة'); document.getElementById('gname').focus(); return; }
+    var ng={id:uid(), name:nm, createdAt:Date.now()};
+    DB.groups.push(ng); gid=ng.id;
   }
-  var t=parseNum(document.getElementById('w').value);
-  var pr=parseNum(document.getElementById('p').value);
-  if(!(t>0)){ toast('اكتب الوزن بالطن'); document.getElementById('w').focus(); return; }
-  if(!(pr>0)){ toast('اكتب سعر الطن'); document.getElementById('p').focus(); return; }
-  var paid=parseNum(document.getElementById('paid').value);
-  if(paid<0) paid=0;
-  var total=Math.round(t*pr*100)/100;
-  if(gid==='__new'){
-    var g={id:uid(), name:gname, createdAt:Date.now()};
-    DB.groups.push(g); gid=g.id;
-  }
+  var g=groupById(gid);
+  var spEl=document.querySelector('#supplyOpts .opt.on');
+  var sp=supplyById(spEl?spEl.getAttribute('data-supply'):'khairat');
   DB.moves.push({
     id:uid(), groupId:gid, kind:'load', date:date,
-    tons:t, price:pr, total:total, paid:Math.round(paid*100)/100,
-    truck:document.getElementById('truck').value.trim(),
-    farmer:document.getElementById('farmer').value.trim(),
-    supply:document.getElementById('supply').value.trim(),
+    supply:sp.id, supplyLabel:sp.label,
+    person:document.getElementById('person').value.trim(),
+    driver:document.getElementById('driver').value.trim(),
+    car:document.getElementById('car').value.trim(),
+    groupName:g?g.name:'',
+    work:document.getElementById('work').value.trim()||DEFAULT_WORK,
+    kg:c.kg, pricePerTon:c.pt, agreed:c.agreed,
+    total:c.total, paid:c.paid,
     note:document.getElementById('note').value.trim(),
     createdAt:Date.now()
   });
@@ -647,19 +732,17 @@ function savePay(gid){
   go('#/group/'+gid); render(); toast('تم تسجيل الدفعة');
 }
 function updateLive(){
-  var t=parseNum(document.getElementById('w').value);
-  var pr=parseNum(document.getElementById('p').value);
-  var paid=parseNum(document.getElementById('paid').value);
-  var total=Math.round(t*pr*100)/100;
-  var rest=Math.round((total-paid)*100)/100;
-  document.getElementById('liveTotal').textContent=money(total);
+  var c=calcLoad();
+  document.getElementById('tonHint').textContent=num(c.kg/1000)+' طن';
+  document.getElementById('liveTotal').textContent=money(c.total);
+  document.getElementById('liveLabel').textContent = c.agreed>0 ? 'الإجمالي (السعر المتفق عليه)' : 'الإجمالي';
   var rb=document.getElementById('restBox');
-  document.getElementById('liveRest').textContent=money(rest);
-  rb.classList.toggle('warn', rest<0);
-  rb.querySelector('.t').textContent = rest<0 ? 'دفع زيادة عن الحمولة' : 'الباقي بعد الحمولة دي';
+  document.getElementById('liveRest').textContent=money(c.rest);
+  rb.classList.toggle('warn', c.rest<0);
+  rb.querySelector('.t').textContent = c.rest<0 ? 'دفع زيادة عن الحمولة' : 'الباقي بعد الحمولة دي';
 }
 function wireLoad(){
-  ['w','p','paid'].forEach(function(id){
+  ['kg','pt','agreed','paid'].forEach(function(id){
     var el=document.getElementById(id); if(el){ el.addEventListener('input',updateLive); }
   });
   var sel=document.getElementById('g'), gn=document.getElementById('gname');
@@ -706,6 +789,14 @@ document.addEventListener('click',function(ev){
     }
     else if(act==='date-today'){ document.getElementById('d').value=isoToDisp(todayISO()); }
     else if(act==='date-yesterday'){ var y=new Date(); y.setDate(y.getDate()-1); document.getElementById('d').value=isoToDisp(y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate())); }
+    else if(act==='pick-supply'){
+      var sid=el.getAttribute('data-supply');
+      Array.prototype.forEach.call(document.querySelectorAll('#supplyOpts .opt'),function(b){ b.classList.remove('on'); });
+      el.classList.add('on');
+      var sp=supplyById(sid);
+      document.getElementById('personLabel').textContent=sp.person;
+      document.getElementById('person').placeholder=sp.person;
+    }
     else if(act==='save-load'){ saveLoad(); }
     else if(act==='save-pay'){ savePay(id); }
     else if(act==='add-group'){
