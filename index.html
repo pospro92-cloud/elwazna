@@ -196,7 +196,44 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 .switch.on{background:var(--green)}
 .switch.on span{right:25px}
 .inp:disabled{background:#F1EEE7;color:#98A29A}
+.rowcard{background:#FBF9F4;border:1.5px solid var(--line);border-radius:14px;padding:12px 12px 14px;margin-top:12px}
+.rowhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rowhead b{font-size:15px;color:#33443B}
+.rowsum{display:flex;flex-direction:column;justify-content:center;gap:6px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.rowsum div{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.rowsum span{font-size:12.5px;color:var(--muted)}
+.rowsum b{font-size:15px;font-weight:800;direction:ltr}
+.rowsum b.rest{color:var(--green-d)}
+.pricerow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.pricerow .chip{min-height:34px;padding:4px 12px;font-size:13px;margin-bottom:2px}
+.rowsum1{background:var(--green-soft);border-radius:12px;padding:10px 14px;min-height:46px;display:flex;align-items:center;font-weight:800;font-size:17px;color:var(--green-d)}
+.restline{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 14px;border-radius:12px;background:#F7F5EE;font-weight:600;font-size:14.5px;color:var(--muted)}
+.restline b{font-size:17px;color:var(--green-d)}
+.restline b.warn{color:var(--red)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.rep-tabs{flex-wrap:wrap;gap:8px}
+.rep-tabs .chip{flex:0 0 auto;font-size:13.5px;padding:5px 12px}
+.rrow{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:right;font:inherit;color:inherit}
+.rrow:last-child{border-bottom:0}
+.rrow .rh{display:flex;align-items:baseline;gap:10px}
+.rrow .rh b{flex:1;min-width:0;font-weight:700;font-size:16px;line-height:1.35}
+.rrow .rh .rr{font-weight:800;font-size:16px;color:var(--green-d);white-space:nowrap}
+.rrow .rh .rr.neg{color:var(--red)}
+.rrow .rmeta{font-size:13.5px;color:var(--muted);line-height:1.55}
+.rrow .rmeta i{font-style:normal;color:#8A968E}
+.rlist{padding:0}
+.repfoot{display:flex;gap:10px;margin-top:14px}
+.repfoot .btn{flex:1}
+.printonly{display:none}
+@media print{
+  .topbar,.bottombar,.rep-tabs,.repfoot,.chips,.iconbtn,.btn,.toast,.sheet,#repRangeCard,.openlink,.sec{display:none !important}
+  body{background:#fff;font-size:12pt}
+  .card,.stat{break-inside:avoid;box-shadow:none}
+  .printonly{display:block;margin:0 0 10px}
+  .printonly h1{font-size:15pt;margin:0 0 2px}
+  .printonly div{font-size:10.5pt;color:#444}
+  .rrow{border-bottom:1px solid #ddd}
+}
 </style>
 </head>
 <body>
@@ -224,6 +261,15 @@ function load(){
     var d = JSON.parse(raw);
     d.groups = Array.isArray(d.groups)?d.groups:[];
     d.moves  = Array.isArray(d.moves)?d.moves:[];
+    d.settings = (d.settings && typeof d.settings==='object')? d.settings : {};
+    var maxNo=0;
+    d.moves.forEach(function(m){ if(typeof m.no==='number' && m.no>maxNo) maxNo=m.no; });
+    var need=d.moves.filter(function(m){ return typeof m.no!=='number'; });
+    if(need.length){
+      need.sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0) || String(a.date||'').localeCompare(String(b.date||'')); });
+      need.forEach(function(m){ m.no = ++maxNo; });
+    }
+    d.counter = Math.max(typeof d.counter==='number'?d.counter:0, maxNo);
     d.moves.forEach(function(m){
       if(m.kind==='load'){
         if(m.kg==null) m.kg = Math.round((m.tons||0)*1000);
@@ -232,7 +278,7 @@ function load(){
       }
     });
     return d;
-  }catch(e){ return {groups:[],moves:[]}; }
+  }catch(e){ return {groups:[],moves:[],settings:{},counter:0}; }
 }
 function save(){
   var raw = JSON.stringify(DB);
@@ -258,7 +304,13 @@ function workLabel(list){
   return list.join(' + ');
 }
 
+function moveWork(m){
+  if(m && m.works && m.works.length) return workLabel(m.works);
+  return (m && m.work) ? m.work : '';
+}
+
 /* ===== أدوات ===== */
+function nextNo(){ DB.counter=(DB.counter||0)+1; return DB.counter; }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function num(n){
   n = Number(n)||0;
@@ -360,6 +412,7 @@ function route(){
   if(parts[0]==='load') return {name:'load',groupId:parts[1]||''};
   if(parts[0]==='pay'&&parts[1]) return {name:'pay',id:parts[1]};
   if(parts[0]==='manage') return {name:'manage'};
+  if(parts[0]==='reports') return {name:'reports'};
   if(parts[0]==='backup') return {name:'backup'};
   return {name:'home'};
 }
@@ -386,7 +439,7 @@ function viewHome(){
   if(!storageOK){
     html+='<div class="warnbox">المتصفح مش بيسمح بالحفظ هنا. لو فتحت الملف من متصفح الموبايل عادي هيحفظ كل حاجة.</div>';
   }
-  html+='<div class="sec"><h2>المجموعات</h2><a href="#/manage">إدارة المجموعات</a></div>';
+  html+='<div class="sec"><h2>المجموعات</h2><a href="#/reports">التقارير</a><a href="#/manage" style="margin-right:14px">إدارة المجموعات</a></div>';
   if(!DB.groups.length){
     html+='<div class="card empty"><b>لسه مفيش مجموعات</b>ضيف المجموعة أو العربية اللي بتورد عليها، وبعدها سجّل أول حمولة.</div>';
     setBar('<button class="btn primary" data-act="new-load">سجّل أول حمولة</button>');
@@ -411,18 +464,20 @@ function tonsText(kg){ return num(kg/1000)+' طن'; }
 function loadCard(m){
   var sp=supplyById(m.supply);
   var h='<div class="mv load">'+
-    '<div class="mvh"><div class="h1"><b>'+esc(sp.label)+'</b><small>'+isoToDisp(m.date)+'</small></div>'+
+    '<div class="mvh"><div class="h1"><b>'+esc(sp.label)+'</b><small>حركة '+(m.no||'—')+' · '+isoToDisp(m.date)+'</small></div>'+
     '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></div>'+
     '<div class="kv">'+
       '<div><span>'+esc(sp.person)+'</span><b>'+esc(m.person||'—')+'</b></div>'+
       '<div><span>السائق / السيارة</span><b>'+esc([m.driver,m.car].filter(Boolean).join(' · ')||'—')+'</b></div>'+
       '<div><span>المجموعة / راس المجموعة</span><b>'+esc(m.groupName||'')+'</b></div>'+
       '<div><span>نوع الشغل</span><b>'+esc(moveWork(m))+'</b></div>'+
-      '<div><span>الوزن</span><b>'+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')</b></div>'+
-      '<div><span>الحساب</span><b>'+(m.agreed>0?('سعر متفق عليه '+money(m.agreed)):(money(m.pricePerTon||0)+' للطن'))+'</b></div>'+
+      '<div><span>الوزن (كجم والطن)</span><b>'+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')</b></div>'+
+      (m.agreed>0
+        ? '<div><span>السعر المتفق عليه</span><b>'+money(m.agreed)+'</b></div>'
+        : '<div><span>سعر الطن (جنيه)</span><b>'+money(m.pricePerTon||0)+'</b></div>')+
     '</div>'+
     '<div class="sum">'+
-      '<div><span>الإجمالي</span><b>'+money(m.total)+'</b></div>'+
+      '<div><span>إجمالي المبلغ</span><b>'+money(m.total)+'</b></div>'+
       '<div><span>المدفوع</span><b>'+money(m.paid)+'</b></div>'+
       '<div><span>الباقي</span><b class="rem">'+money(m.total-m.paid)+'</b></div>'+
     '</div>'+
@@ -432,7 +487,7 @@ function loadCard(m){
 }
 function payCard(m){
   return '<div class="mv pay">'+
-    '<div class="mvh"><div class="h1"><b>دفعة نقدية</b><small>'+isoToDisp(m.date)+'</small></div>'+
+    '<div class="mvh"><div class="h1"><b>دفعة نقدية</b><small>حركة '+(m.no||'—')+' · '+isoToDisp(m.date)+'</small></div>'+
     '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></div>'+
     '<div class="sum"><div><b>'+money(m.amount)+'</b></div></div>'+
     (m.note?'<div class="mvnote">'+esc(m.note)+'</div>':'')+
@@ -468,10 +523,34 @@ function viewGroup(id){
 }
 
 /* ===== تسجيل حمولة ===== */
+var ROW_ORD=['الأولى','التانية','التالتة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];
+var rowSeq=0;
+function rowHtml(preset,i){
+  i = i || 1;
+  var gopts=DB.groups.map(function(g){ return '<option value="'+g.id+'"'+(preset===g.id?' selected':'')+'>'+esc(g.name)+'</option>'; }).join('');
+  return '<div class="rowcard" data-row="'+i+'">'+
+    '<div class="rowhead"><b>المجموعة '+(ROW_ORD[(i-1)%ROW_ORD.length]||i)+'</b>'+
+      '<button type="button" class="del" data-act="del-row" data-row="'+i+'" aria-label="شيل المجموعة">×</button></div>'+
+    '<select class="inp rowgroup">'+gopts+'<option value="__new"'+(DB.groups.length?'':' selected')+'>+ مجموعة جديدة</option></select>'+
+    '<input class="inp rowgname" placeholder="اكتب اسم المجموعة أو راس المجموعة" style="display:none;margin-top:8px">'+
+    '<div class="row2" style="margin-top:10px">'+
+      '<div><label class="f" style="margin-top:0">وزن المجموعة (كيلو)</label>'+
+        '<input class="inp rowkg" inputmode="decimal" placeholder="0"><div class="conv rowton">0 طن</div></div>'+
+      '<div><label class="f" style="margin-top:0">السعر المتفق عليه <em>(مدخل مقطوع/مدد)</em></label>'+
+        '<input class="inp rowagreed" inputmode="decimal" placeholder="—"></div>'+
+    '</div>'+
+    '<div class="row2" style="margin-top:10px">'+
+      '<div><label class="f" style="margin-top:0">إجمالي المبلغ</label>'+
+        '<div class="rowsum1 rowtotal">0 ج.م</div></div>'+
+      '<div><label class="f" style="margin-top:0">المدفوع</label>'+
+        '<input class="inp rowpaid" inputmode="decimal" placeholder="0"></div>'+
+    '</div>'+
+    '<div class="restline"><span>الباقي</span><b class="rowrest rest">0 ج.م</b></div>'+
+  '</div>';
+}
 function viewLoad(presetGroup){
   setTop({title:'حمولة جديدة', sub:'سجّل الوزن والفلوس', back:true, noMenu:true});
-  var today=todayISO();
-  var gopts=DB.groups.map(function(g){ return '<option value="'+g.id+'"'+(presetGroup===g.id?' selected':'')+'>'+esc(g.name)+'</option>'; }).join('');
+  var pinned = DB.settings && DB.settings.tonPrice ? num(DB.settings.tonPrice) : '';
   var h='<form id="loadForm" novalidate>'+
     '<div class="card" style="padding:16px 16px 18px">'+
       '<label class="f" style="margin-top:0">نوع التوريد</label>'+
@@ -480,21 +559,17 @@ function viewLoad(presetGroup){
       }).join('')+'</div>'+
 
       '<label class="f" for="d">التاريخ</label>'+
-      '<input class="inp" id="d" inputmode="numeric" value="'+isoToDisp(today)+'" placeholder="يوم/شهر/سنة">'+
+      '<input class="inp" id="d" inputmode="numeric" value="'+isoToDisp(todayISO())+'" placeholder="يوم/شهر/سنة">'+
       '<div class="chips"><button type="button" class="chip" data-act="date-today">اليوم</button><button type="button" class="chip" data-act="date-yesterday">أمس</button></div>'+
 
       '<label class="f" for="person" id="personLabel">اسم المزارع</label>'+
       '<input class="inp" id="person" placeholder="اسم المزارع">'+
 
-      '<label class="f" for="driver">اسم السائق <em>(اختياري)</em></label>'+
+      '<label class="f" for="driver">اسم السائق</label>'+
       '<input class="inp" id="driver" placeholder="اسم السائق">'+
 
-      '<label class="f" for="car">رقم السيارة <em>(اختياري)</em></label>'+
+      '<label class="f" for="car">رقم السيارة</label>'+
       '<input class="inp" id="car" placeholder="مثال: 4721 أ ب ج">'+
-
-      '<label class="f" for="g">اسم المجموعة / راس المجموعة</label>'+
-      '<select id="g">'+gopts+'<option value="__new"'+(DB.groups.length?'':' selected')+'>+ مجموعة جديدة</option></select>'+
-      '<input class="inp" id="gname" placeholder="اكتب اسم المجموعة أو راس المجموعة" style="margin-top:10px;display:none">'+
 
       '<label class="f">نوع الشغل</label>'+
       '<div class="chips" id="workChips">'+WORKS.map(function(w){
@@ -502,31 +577,21 @@ function viewLoad(presetGroup){
       }).join('')+'</div>'+
       '<div class="conv" id="workHint">'+esc(DEFAULT_WORK)+'</div>'+
 
-      '<label class="f" for="kg">وزن المجموعة بالكيلو</label>'+
-      '<input class="inp" id="kg" inputmode="decimal" placeholder="0">'+
-      '<div class="conv" id="tonHint">0 طن</div>'+
+      '<div class="pricerow"><label class="f" for="pt">سعر الطن (جنيه)</label>'+
+        '<button type="button" class="chip" data-act="pin-price">ثبته</button></div>'+
+      '<input class="inp" id="pt" inputmode="decimal" placeholder="0" value="'+pinned+'">'+
+      '<div class="hint">لو ثبّتت السعر، هييجي معاك تلقائي في الحمولة الجاية.</div>'+
+    '</div>'+
 
-      '<label class="f" for="pt">سعر الطن بالجنيه</label>'+
-      '<input class="inp" id="pt" inputmode="decimal" placeholder="0">'+
-      '<div class="hint" id="ptNote" style="display:none">سعر الطن ملغي، الحساب بالمبلغ المقطوع.</div>'+
+    '<div class="sec"><h2>المجموعات</h2><span class="muted" style="font-size:13.5px">لكل مجموعة وزنها وحسابها</span></div>'+
+    '<div id="rowsList">'+rowHtml(presetGroup)+'</div>'+
+    '<button type="button" class="btn ghost addrow" data-act="add-row">+ أضف مجموعة تانية</button>'+
 
-      '<div class="switchrow">'+
-        '<div><div class="swt">السعر المتفق عليه</div><div class="sws">مبلغ مقطوع بدل حساب الطن</div></div>'+
-        '<button type="button" class="switch" id="agreedSwitch" data-act="toggle-agreed" aria-pressed="false" aria-label="السعر المتفق عليه"><span></span></button>'+
-      '</div>'+
-      '<div id="agreedWrap" style="display:none">'+
-        '<label class="f" for="agreed">المبلغ المقطوع <em>(ج.م)</em></label>'+
-        '<input class="inp" id="agreed" inputmode="decimal" placeholder="0">'+
-      '</div>'+
+    '<div class="live" id="loadBox" style="margin-top:16px"><span class="t">إجمالي الحمولة</span><span class="v" id="loadTotal">0 ج.م</span></div>'+
+    '<div class="hint" id="loadFoot">مدفوع 0 ج.م · الباقي 0 ج.م</div>'+
 
-      '<div class="live" id="liveBox" style="margin-top:16px"><span class="t" id="liveLabel">الإجمالي</span><span class="v" id="liveTotal">0 ج.م</span></div>'+
-
-      '<label class="f" for="paid">المدفوع دلوقتي <em>(اختياري)</em></label>'+
-      '<input class="inp" id="paid" inputmode="decimal" placeholder="0">'+
-
-      '<div class="live" id="restBox"><span class="t">الباقي بعد الحمولة دي</span><span class="v" id="liveRest">0 ج.م</span></div>'+
-
-      '<label class="f" for="note">ملاحظة <em>(اختياري)</em></label>'+
+    '<div class="card" style="padding:16px 16px 18px;margin-top:16px">'+
+      '<label class="f" style="margin-top:0" for="note">ملاحظة <em>(اختياري)</em></label>'+
       '<textarea id="note" placeholder="أي تفاصيل تحب تفتكرها بعدين"></textarea>'+
     '</div></form>';
   setBar('<button class="btn primary" data-act="save-load">حفظ الحمولة</button>');
@@ -540,9 +605,9 @@ function viewPay(gid){
     '<div class="card" style="padding:16px 16px 18px">'+
       '<div class="live" style="margin:0 0 6px"><span class="t">الباقي على المجموعة</span><span class="v">'+money(bal)+'</span></div>'+
       '<label class="f" for="amt">المبلغ المدفوع <em>(ج.م)</em></label>'+
-      '<input class="inp" id="amt" name="amount" inputmode="decimal" placeholder="0">'+
+      '<input class="inp" id="amt" inputmode="decimal" placeholder="0">'+
       '<label class="f" for="pd">التاريخ</label>'+
-      '<input class="inp" id="pd" name="date" inputmode="numeric" value="'+isoToDisp(todayISO())+'">'+
+      '<input class="inp" id="pd" inputmode="numeric" value="'+isoToDisp(todayISO())+'">'+
       '<label class="f" for="pn">ملاحظة <em>(اختياري)</em></label>'+
       '<textarea id="pn" placeholder="مثال: دفعة من صاحب العربية"></textarea>'+
       '<div class="live" id="afterBox" style="margin-top:14px"><span class="t">الباقي بعد الدفعة</span><span class="v" id="afterPay">'+money(bal)+'</span></div>'+
@@ -578,6 +643,8 @@ function viewManage(){
     });
     h+='</div>';
   }
+  h+='<div class="sec"><h2>التقارير</h2></div>'+
+     '<button class="grow" data-act="open-reports" style="width:100%;margin-bottom:10px"><span class="nm"><b>تقارير الفترة</b><small>حسب الجهة والمزارع والعربيات والمجموعات والمديونيات</small></span><span class="chev">‹</span></button>';
   h+='<div class="sec"><h2>النسخة الاحتياطية</h2></div>'+
      '<button class="grow" data-act="open-backup" style="width:100%"><span class="nm"><b>تصدير واستيراد</b><small>احفظ بياناتك في ملف، أو رجّعها تاني</small></span><span class="chev">‹</span></button>';
   setBar('');
@@ -641,13 +708,13 @@ function statementText(gid){
   if(!ms.length){ L.push('مفيش حركات لسه.'); }
   ms.forEach(function(m){
     if(m.kind==='pay'){
-      L.push('دفعة — '+isoToDisp(m.date));
+      L.push('حركة '+(m.no||'—')+' — دفعة — '+isoToDisp(m.date));
       L.push(money(m.amount)+(m.note?' · '+m.note:''));
       L.push('');
     } else {
       var sp=supplyById(m.supply);
-      L.push('حمولة — '+isoToDisp(m.date));
-      L.push(sp.label);
+      L.push('حركة '+(m.no||'—')+' — حمولة — '+isoToDisp(m.date));
+      L.push('الجهة: '+sp.label);
       if(m.person) L.push(sp.person+': '+m.person);
       var drv=[m.driver,m.car].filter(Boolean).join(' · ');
       if(drv) L.push('السائق / السيارة: '+drv);
@@ -656,7 +723,7 @@ function statementText(gid){
       L.push('الوزن: '+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')');
       if(m.agreed>0) L.push('سعر متفق عليه: '+money(m.agreed));
       else L.push('سعر الطن: '+money(m.pricePerTon||0));
-      L.push('الإجمالي: '+money(m.total)+' · المدفوع: '+money(m.paid)+' · الباقي: '+money(m.total-m.paid));
+      L.push('إجمالي المبلغ: '+money(m.total)+' · المدفوع: '+money(m.paid)+' · الباقي: '+money(m.total-m.paid));
       L.push('');
     }
   });
@@ -689,57 +756,281 @@ function shareStatement(gid){
   } else { openCopy(text,'نص الكشف'); }
 }
 
+/* ===== التقارير ===== */
+var RANGE={from:'',to:''};
+var REP_KIND='group';
+var REP_KINDS=[['supply','الجهة'],['person','المزارعين'],['truck','العربيات'],['group','المجموعات'],['debt','المديونيات']];
+var REP_TITLES={
+  supply:'تقرير حسب الجهة',
+  person:'تقرير حسب المزارع / المستأجر / صاحب الأرض',
+  truck:'تقرير حسب العربية والسائق',
+  group:'تقرير حسب المجموعات',
+  debt:'تقرير المديونيات'
+};
+function rangeActive(){ return !!(RANGE.from || RANGE.to); }
+function inRange(m){
+  var d=String(m.date||'');
+  if(RANGE.from && d<RANGE.from) return false;
+  if(RANGE.to && d>RANGE.to) return false;
+  return true;
+}
+function rangeLabel(){
+  if(!rangeActive()) return 'كل الفترة';
+  if(RANGE.from && RANGE.to){
+    if(RANGE.from===RANGE.to) return 'يوم '+isoToDisp(RANGE.from);
+    return 'من '+isoToDisp(RANGE.from)+' لتاريخ '+isoToDisp(RANGE.to);
+  }
+  if(RANGE.from) return 'من '+isoToDisp(RANGE.from);
+  return 'لحد '+isoToDisp(RANGE.to);
+}
+function sumMoves(list){
+  var t={count:0,kg:0,amount:0,paid:0,rest:0};
+  list.forEach(function(m){
+    t.count++;
+    if(m.kind==='load'){ t.kg+=(m.kg||0); t.amount+=(m.total||0); t.paid+=(m.paid||0); }
+    else { t.paid+=(m.amount||0); }
+  });
+  t.amount=Math.round(t.amount*100)/100; t.paid=Math.round(t.paid*100)/100;
+  t.rest=Math.round((t.amount-t.paid)*100)/100;
+  return t;
+}
+function rangeTotals(){ return sumMoves(DB.moves.filter(inRange)); }
+function reportRows(kind){
+  var list=DB.moves.filter(inRange), map={}, order=[];
+  function bucket(key,label,sub,gid){
+    if(!map[key]){ map[key]={key:key,label:label,sub:sub||'',gid:gid||'',kg:0,amount:0,paid:0,rest:0,count:0}; order.push(key); }
+    return map[key];
+  }
+  list.forEach(function(m){
+    if(m.kind==='load'){
+      var key,label,sub='',gid='';
+      if(kind==='supply'){ var sp=supplyById(m.supply); key='s:'+sp.id; label=sp.label; }
+      else if(kind==='person'){ label=(m.person||'من غير اسم'); key='p:'+label; sub=supplyById(m.supply).person; }
+      else if(kind==='truck'){ label=([m.driver,m.car].filter(Boolean).join(' · ')||'من غير سائق أو رقم'); key='t:'+label; }
+      else { var gg=groupById(m.groupId); gid=m.groupId; label=gg?gg.name:(m.groupName||'من غير مجموعة'); key='g:'+m.groupId; }
+      var b=bucket(key,label,sub,gid);
+      b.kg+=(m.kg||0); b.amount+=(m.total||0); b.paid+=(m.paid||0); b.count++;
+    } else if(kind==='group' || kind==='debt'){
+      var g2=groupById(m.groupId);
+      var b2=bucket('g:'+m.groupId, g2?g2.name:(m.groupName||'من غير مجموعة'), '', m.groupId);
+      b2.paid+=(m.amount||0); b2.count++;
+    }
+  });
+  var rows=order.map(function(k){
+    var b=map[k];
+    b.amount=Math.round(b.amount*100)/100; b.paid=Math.round(b.paid*100)/100;
+    b.rest=Math.round((b.amount-b.paid)*100)/100;
+    return b;
+  });
+  if(kind==='debt'){ rows=rows.filter(function(b){ return b.rest>0.009; }); rows.sort(function(a,b){ return b.rest-a.rest; }); }
+  else if(kind==='group'){ rows.sort(function(a,b){ return b.rest-a.rest; }); }
+  else { rows.sort(function(a,b){ return b.amount-a.amount; }); }
+  return rows;
+}
+function reportText(kind){
+  var rows=reportRows(kind), t=rangeTotals(), L=[];
+  L.push('*'+REP_TITLES[kind]+'*');
+  L.push('الفترة: '+rangeLabel());
+  L.push('');
+  if(!rows.length){ L.push(kind==='debt'?'مفيش مديونيات.':'مفيش حركات في الفترة دي.'); }
+  rows.forEach(function(r){
+    L.push('*'+r.label+'*'+(r.sub?' ('+r.sub+')':''));
+    L.push('الوزن: '+tonsText(r.kg)+' · إجمالي المبلغ: '+money(r.amount)+' · المدفوع: '+money(r.paid)+' · الباقي: '+money(r.rest));
+  });
+  L.push('');
+  if(kind==='debt'){
+    L.push('*إجمالي المديونيات: '+money(rows.reduce(function(a,b){return a+b.rest;},0))+'*');
+  } else {
+    L.push('المجموع — الوزن: '+tonsText(t.kg)+' · إجمالي المبلغ: '+money(t.amount)+' · المدفوع: '+money(t.paid)+' · الباقي: '+money(t.rest));
+    L.push('عدد الحركات: '+num(t.count));
+  }
+  L.push('— الوزنة');
+  return L.join('\n');
+}
+function repRowHtml(r){
+  var inner='<span class="rh"><b>'+esc(r.label)+(r.sub?' <i style="font-style:normal;font-weight:500;font-size:12.5px;color:var(--muted)">'+esc(r.sub)+'</i>':'')+'</b>'+
+    '<span class="rr'+(r.rest<0?' neg':'')+'">'+money(r.rest)+'</span></span>'+
+    '<span class="rmeta">'+tonsText(r.kg)+' · إجمالي '+money(r.amount)+' · مدفوع '+money(r.paid)+'</span>';
+  if(r.gid) return '<button class="rrow" data-act="open-group" data-id="'+r.gid+'">'+inner+'<span class="rmeta openlink" style="color:var(--green);font-weight:600">افتح كشف المجموعة ‹</span></button>';
+  return '<div class="rrow">'+inner+'</div>';
+}
+function viewReports(){
+  setTop({title:'التقارير', sub:'حسابات الفترة', back:true, noMenu:true});
+  var t=rangeTotals(), today=todayISO();
+  var monthFrom=(function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; })();
+  var h='<div class="card" id="repRangeCard" style="padding:16px">'+
+    '<div class="row2">'+
+      '<div><label class="f" style="margin-top:0" for="rfrom">من تاريخ</label>'+
+        '<input class="inp" id="rfrom" inputmode="numeric" placeholder="يوم/شهر/سنة" value="'+(RANGE.from?isoToDisp(RANGE.from):'')+'"></div>'+
+      '<div><label class="f" style="margin-top:0" for="rto">لتاريخ</label>'+
+        '<input class="inp" id="rto" inputmode="numeric" placeholder="يوم/شهر/سنة" value="'+(RANGE.to?isoToDisp(RANGE.to):'')+'"></div>'+
+    '</div>'+
+    '<div class="chips" style="margin-top:10px">'+
+      '<button class="chip'+((RANGE.from===today&&RANGE.to===today)?' on':'')+'" data-act="range-today">النهارده</button>'+
+      '<button class="chip'+((RANGE.from===monthFrom&&RANGE.to===today)?' on':'')+'" data-act="range-month">الشهر ده</button>'+
+      '<button class="chip'+(!rangeActive()?' on':'')+'" data-act="range-all">الكل</button>'+
+    '</div>'+
+    '<div class="hint" style="margin-bottom:0">الفترة: '+esc(rangeLabel())+'</div>'+
+  '</div>'+
+  '<div class="stats">'+
+    '<div class="stat"><div class="k">عدد الحركات</div><div class="v">'+num(t.count)+'</div></div>'+
+    '<div class="stat"><div class="k">إجمالي المبلغ</div><div class="v">'+money(t.amount)+'</div></div>'+
+    '<div class="stat"><div class="k">المدفوع</div><div class="v">'+money(t.paid)+'</div></div>'+
+    '<div class="stat hi"><div class="k">الباقي</div><div class="v">'+money(t.rest)+'</div></div>'+
+  '</div>'+
+  '<div class="hint" style="margin-top:2px">إجمالي الوزن: '+kgText(t.kg)+' ('+tonsText(t.kg)+')</div>'+
+  '<div class="chips rep-tabs" style="margin-top:14px">'+REP_KINDS.map(function(k){
+    return '<button class="chip'+(REP_KIND===k[0]?' on':'')+'" data-act="rep-tab" data-rep="'+k[0]+'">'+k[1]+'</button>';
+  }).join('')+'</div>';
+
+  var rows=reportRows(REP_KIND);
+  h+='<div class="printonly"><h1>'+esc(REP_TITLES[REP_KIND])+'</h1><div>الوزنة — '+esc(rangeLabel())+'</div></div>';
+  h+='<div class="sec"><h2>'+esc(REP_TITLES[REP_KIND])+'</h2><span class="muted" style="font-size:13.5px">'+esc(rangeLabel())+'</span></div>';
+  if(REP_KIND==='debt'){
+    var out=rows.reduce(function(a,b){return a+b.rest;},0);
+    h+='<div class="card totalcard" style="margin-bottom:10px"><div class="lbl">إجمالي المديونيات</div><div class="big" style="direction:ltr;text-align:right">'+money(out)+'</div>'+
+       '<div class="sub">'+plural(rows.length,'مجموعة واحدة عليها باقي','مجموعتين عليهم باقي','مجموعات عليهم باقي','مجموعة عليهم باقي')+'</div></div>';
+  }
+  if(!rows.length){
+    h+='<div class="card empty"><b>'+(REP_KIND==='debt'?'مفيش مديونيات':'مفيش حركات')+'</b>'+(REP_KIND==='debt'?'كل المجموعات مسددة في الفترة دي.':'جرّب توسّع الفترة أو سجّل حمولة الأول.')+'</div>';
+  } else {
+    h+='<div class="card rlist">'+rows.map(repRowHtml).join('')+'</div>';
+    if(REP_KIND==='group'||REP_KIND==='debt'){
+      var st=sumMoves(DB.moves.filter(inRange).filter(function(m){ return rows.some(function(r){ return r.gid===m.groupId; }); }));
+      h+='<div class="card" style="padding:12px 14px;margin-top:10px"><div class="kv" style="margin:0">'+
+        '<div><span>الوزن</span><b>'+kgText(st.kg)+' ('+tonsText(st.kg)+')</b></div>'+
+        '<div><span>إجمالي المبلغ</span><b>'+money(st.amount)+'</b></div>'+
+        '<div><span>المدفوع</span><b>'+money(st.paid)+'</b></div>'+
+        '<div><span>الباقي</span><b>'+money(st.rest)+'</b></div>'+
+      '</div></div>';
+    } else {
+      var lo=sumMoves(DB.moves.filter(inRange).filter(function(m){ return m.kind==='load'; }));
+      h+='<div class="card" style="padding:12px 14px;margin-top:10px"><div class="kv" style="margin:0">'+
+        '<div><span>الوزن</span><b>'+kgText(lo.kg)+' ('+tonsText(lo.kg)+')</b></div>'+
+        '<div><span>إجمالي المبلغ</span><b>'+money(lo.amount)+'</b></div>'+
+        '<div><span>المدفوع مع الحمولات</span><b>'+money(lo.paid)+'</b></div>'+
+        '<div><span>الباقي</span><b>'+money(lo.rest)+'</b></div>'+
+      '</div></div>';
+      h+='<div class="hint">الدفعات اللي مسجلها لوحدها من غير حمولة بتظهر في تقرير المجموعات والمديونيات بس.</div>';
+    }
+  }
+  h+='<div class="repfoot"><button class="btn ghost" data-act="share-report">شير التقرير</button>'+
+     '<button class="btn ghost" data-act="print">طباعة</button></div>';
+  setBar('');
+  return h;
+}
+function wireReports(){
+  var f=document.getElementById('rfrom'), tt=document.getElementById('rto');
+  function apply(){
+    var a=dispToISO(f.value), b=dispToISO(tt.value);
+    if(f.value.trim() && !a){ toast('تاريخ البداية مش صح'); return; }
+    if(tt.value.trim() && !b){ toast('تاريخ النهاية مش صح'); return; }
+    RANGE.from=a||''; RANGE.to=b||'';
+    render();
+  }
+  if(f) f.addEventListener('change',apply);
+  if(tt) tt.addEventListener('change',apply);
+}
+function shareReport(){
+  var text=reportText(REP_KIND);
+  if(navigator.share){ navigator.share({text:text}).catch(function(){ openCopy(text,'نص التقرير'); }); }
+  else { openCopy(text,'نص التقرير'); }
+}
+
 /* ===== الحفظ ===== */
 function agreedOn(){ var sw=document.getElementById('agreedSwitch'); return !!(sw && sw.classList.contains('on')); }
-function calcLoad(){
-  var kg=parseNum(document.getElementById('kg').value);
-  var pt=parseNum(document.getElementById('pt').value);
-  var on=agreedOn();
-  var agreed=on?parseNum(document.getElementById('agreed').value):0;
-  var paid=parseNum(document.getElementById('paid').value);
-  var total = on ? agreed : Math.round((kg/1000)*pt*100)/100;
-  return {kg:kg,pt:pt,agreed:agreed,on:on,paid:paid,total:total,rest:Math.round((total-paid)*100)/100};
+function rowEls(){ return Array.prototype.slice.call(document.querySelectorAll('#rowsList .rowcard')); }
+function rowCalc(card){
+  var kg=parseNum(card.querySelector('.rowkg').value);
+  var agreed=parseNum(card.querySelector('.rowagreed').value);
+  var paid=parseNum(card.querySelector('.rowpaid').value);
+  var pt=parseNum((document.getElementById('pt')||{}).value);
+  var total = agreed>0 ? agreed : Math.round((kg/1000)*pt*100)/100;
+  return {kg:kg, agreed:agreed, paid:paid, pt:pt, total:total, rest:Math.round((total-paid)*100)/100};
 }
-function moveWork(m){
-  if(m.works && m.works.length) return workLabel(m.works);
-  return m.work || DEFAULT_WORK;
+function workPicked(){
+  return Array.prototype.slice.call(document.querySelectorAll('#workChips .chip.on')).map(function(b){ return b.getAttribute('data-work'); });
+}
+function updateLive(){
+  var wh=document.getElementById('workHint');
+  if(wh) wh.textContent = workPicked().length? workLabel(workPicked()) : 'اختار نوع واحد على الأقل';
+  var grand=0, paidSum=0;
+  var pinned = DB.settings && DB.settings.tonPrice ? DB.settings.tonPrice : 0;
+  var pinChip = document.querySelector('#loadForm [data-act="pin-price"]');
+  if(pinChip){
+    var sameNow = pinned>0 && parseNum((document.getElementById('pt')||{}).value)===pinned;
+    pinChip.classList.toggle('on', !!sameNow);
+    pinChip.textContent = sameNow ? 'السعر مثبّت ✓' : 'ثبته';
+  }
+  rowEls().forEach(function(card,idx){
+    var hb=card.querySelector('.rowhead b');
+    if(hb) hb.textContent='المجموعة '+(ROW_ORD[idx]||(idx+1));
+    card.setAttribute('data-row', idx+1);
+    var c=rowCalc(card);
+    card.querySelector('.rowton').textContent = num(c.kg/1000)+' طن';
+    card.querySelector('.rowtotal').textContent = money(c.total);
+    var rEl=card.querySelector('.rowrest');
+    if(rEl){ rEl.textContent=money(c.rest); rEl.classList.toggle('warn', c.rest<0); }
+    grand += c.total; paidSum += c.paid;
+  });
+  var lt=document.getElementById('loadTotal');
+  if(lt){
+    lt.textContent=money(grand);
+    document.getElementById('loadFoot').textContent='مدفوع '+money(paidSum)+' · الباقي '+money(grand-paidSum);
+  }
 }
 function saveLoad(){
   var date=dispToISO(document.getElementById('d').value);
   if(!date){ toast('اكتب التاريخ صح: يوم/شهر/سنة'); document.getElementById('d').focus(); return; }
-  var c=calcLoad();
-  if(!(c.kg>0)){ toast('اكتب وزن المجموعة بالكيلو'); document.getElementById('kg').focus(); return; }
-  if(c.on && !(c.agreed>0)){ toast('اكتب المبلغ المقطوع'); document.getElementById('agreed').focus(); return; }
-  if(!c.on && !(c.pt>0)){ toast('اكتب سعر الطن'); document.getElementById('pt').focus(); return; }
   var works=workPicked();
   if(!works.length){ toast('اختار نوع الشغل'); return; }
-  var sel=document.getElementById('g'), gid=sel.value;
-  if(gid==='__new'){
-    var nm=document.getElementById('gname').value.trim();
-    if(!nm){ toast('اكتب اسم المجموعة'); document.getElementById('gname').focus(); return; }
-    var ng={id:uid(), name:nm, createdAt:Date.now()};
-    DB.groups.push(ng); gid=ng.id;
-  }
-  var g=groupById(gid);
   var spEl=document.querySelector('#supplyOpts .opt.on');
   var sp=supplyById(spEl?spEl.getAttribute('data-supply'):'khairat');
-  DB.moves.push({
-    id:uid(), groupId:gid, kind:'load', date:date,
-    supply:sp.id, supplyLabel:sp.label,
-    person:document.getElementById('person').value.trim(),
-    driver:document.getElementById('driver').value.trim(),
-    car:document.getElementById('car').value.trim(),
-    groupName:g?g.name:'',
-    works:works, work:workLabel(works),
-    kg:c.kg, pricePerTon:c.pt, agreed:c.agreed,
-    total:c.total, paid:c.paid,
-    note:document.getElementById('note').value.trim(),
-    createdAt:Date.now()
+  var pt=parseNum(document.getElementById('pt').value);
+  var cards=rowEls();
+  if(!cards.length){ toast('ضيف مجموعة واحدة على الأقل'); return; }
+  var rows=[], missingGroup=false, missingKg=false, missingMoney=false;
+  cards.forEach(function(card){
+    var sel=card.querySelector('.rowgroup');
+    var gid=sel.value, nm='';
+    if(gid==='__new'){ nm=card.querySelector('.rowgname').value.trim(); if(!nm) missingGroup=true; }
+    var c=rowCalc(card);
+    if(!(c.kg>0)) missingKg=true;
+    if(!(c.agreed>0) && !(c.pt>0)) missingMoney=true;
+    rows.push({card:card, gid:gid, newName:nm, c:c});
+  });
+  if(missingGroup){ toast('اكتب اسم المجموعة الناقصة'); return; }
+  if(missingKg){ toast('اكتب وزن كل مجموعة بالكيلو'); return; }
+  if(missingMoney){ toast('اكتب سعر الطن أو مبلغ مقطوع للمجموعة'); document.getElementById('pt').focus(); return; }
+  var loadId=uid();
+  var note=document.getElementById('note').value.trim();
+  var driver=document.getElementById('driver').value.trim();
+  var car=document.getElementById('car').value.trim();
+  var person=document.getElementById('person').value.trim();
+  var lastGid='';
+  rows.forEach(function(r){
+    var gid=r.gid;
+    if(gid==='__new'){
+      var g={id:uid(), name:r.newName, createdAt:Date.now()};
+      DB.groups.push(g); gid=g.id;
+    }
+    var g=groupById(gid);
+    lastGid=gid;
+    DB.moves.push({
+      id:uid(), no:nextNo(), loadId:loadId, groupId:gid, kind:'load', date:date,
+      supply:sp.id, supplyLabel:sp.label,
+      person:person, driver:driver, car:car,
+      groupName:g?g.name:'',
+      works:works, work:workLabel(works),
+      kg:r.c.kg, pricePerTon:r.c.pt, agreed:r.c.agreed,
+      total:r.c.total, paid:r.c.paid,
+      note:note, createdAt:Date.now()
+    });
   });
   save();
-  go('#/group/'+gid);
+  go('#/group/'+lastGid);
   render();
-  toast('تم تسجيل الحمولة');
+  toast(rows.length>1 ? 'تم تسجيل الحمولة لـ'+rows.length+' مجموعات' : 'تم تسجيل الحمولة');
 }
 function savePay(gid){
   var amt=parseNum(document.getElementById('amt').value);
@@ -747,7 +1038,7 @@ function savePay(gid){
   var date=dispToISO(document.getElementById('pd').value);
   if(!date){ toast('اكتب التاريخ صح: يوم/شهر/سنة'); document.getElementById('pd').focus(); return; }
   DB.moves.push({
-    id:uid(), groupId:gid, kind:'pay', date:date,
+    id:uid(), no:nextNo(), groupId:gid, kind:'pay', date:date,
     amount:Math.round(amt*100)/100,
     note:document.getElementById('pn').value.trim(),
     createdAt:Date.now()
@@ -755,28 +1046,18 @@ function savePay(gid){
   save();
   go('#/group/'+gid); render(); toast('تم تسجيل الدفعة');
 }
-function workPicked(){
-  return Array.prototype.slice.call(document.querySelectorAll('#workChips .chip.on')).map(function(b){ return b.getAttribute('data-work'); });
-}
-function updateLive(){
-  var c=calcLoad();
-  document.getElementById('tonHint').textContent=num(c.kg/1000)+' طن';
-  var wh=document.getElementById('workHint');
-  if(wh) wh.textContent = workPicked().length? workLabel(workPicked()) : 'اختار نوع واحد على الأقل';
-  document.getElementById('liveTotal').textContent=money(c.total);
-  document.getElementById('liveLabel').textContent = c.on ? 'الإجمالي (مبلغ مقطوع)' : 'الإجمالي (وزن × سعر الطن)';
-  var rb=document.getElementById('restBox');
-  document.getElementById('liveRest').textContent=money(c.rest);
-  rb.classList.toggle('warn', c.rest<0);
-  rb.querySelector('.t').textContent = c.rest<0 ? 'دفع زيادة عن الحمولة' : 'الباقي بعد الحمولة دي';
-}
 function wireLoad(){
-  ['kg','pt','agreed','paid'].forEach(function(id){
-    var el=document.getElementById(id); if(el){ el.addEventListener('input',updateLive); }
-  });
-  var sel=document.getElementById('g'), gn=document.getElementById('gname');
-  function toggle(){ gn.style.display = sel.value==='__new' ? 'block' : 'none'; }
-  sel.addEventListener('change',toggle); toggle();
+  function bind(el){
+    el.addEventListener('input',updateLive);
+    el.addEventListener('change',function(ev){
+      if(ev.target.classList.contains('rowgroup')){
+        var gn=el.querySelector('.rowgname');
+        gn.style.display = ev.target.value==='__new' ? 'block' : 'none';
+      }
+    });
+  }
+  rowEls().forEach(bind);
+  var pt=document.getElementById('pt'); if(pt) pt.addEventListener('input',updateLive);
   updateLive();
 }
 function wirePay(){
@@ -797,6 +1078,7 @@ function render(){
   else if(r.name==='load'){ v.innerHTML=viewLoad(r.groupId); wireLoad(); }
   else if(r.name==='pay'){ v.innerHTML=viewPay(r.id); wirePay(); }
   else if(r.name==='manage') v.innerHTML=viewManage();
+  else if(r.name==='reports'){ v.innerHTML=viewReports(); wireReports(); }
   else if(r.name==='backup') v.innerHTML=viewBackup();
 }
 /* ===== الأحداث ===== */
@@ -806,8 +1088,15 @@ document.addEventListener('click',function(ev){
     var act=el.getAttribute('data-act'), id=el.getAttribute('data-id');
     if(act==='new-load'){ go('#/load'); }
     else if(act==='open-group'){ go('#/group/'+id); }
+    else if(act==='open-reports'){ go('#/reports'); }
     else if(act==='new-pay'){ go('#/pay/'+id); }
     else if(act==='share'){ shareStatement(id); }
+    else if(act==='rep-tab'){ REP_KIND=el.getAttribute('data-rep'); render(); window.scrollTo({top:0,behavior:'smooth'}); }
+    else if(act==='range-today'){ var td=todayISO(); RANGE.from=td; RANGE.to=td; render(); }
+    else if(act==='range-month'){ var nd=new Date(); RANGE.from=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0')+'-01'; RANGE.to=todayISO(); render(); }
+    else if(act==='range-all'){ RANGE.from=''; RANGE.to=''; render(); }
+    else if(act==='share-report'){ shareReport(); }
+    else if(act==='print'){ window.print(); }
     else if(act==='del-move'){
       var m=DB.moves.filter(function(x){return x.id===id;})[0];
       if(!m) return;
@@ -825,6 +1114,31 @@ document.addEventListener('click',function(ev){
       var sp=supplyById(sid);
       document.getElementById('personLabel').textContent=sp.person;
       document.getElementById('person').placeholder=sp.person;
+    }
+    else if(act==='add-row'){
+      var list=document.getElementById('rowsList');
+      list.insertAdjacentHTML('beforeend', rowHtml('', rowEls().length+1));
+      var cards=rowEls();
+      var last=cards[cards.length-1];
+      last.querySelectorAll('input,select').forEach(function(el){ el.addEventListener('input',updateLive); });
+      last.querySelector('.rowgroup').addEventListener('change',function(ev){
+        last.querySelector('.rowgname').style.display = ev.target.value==='__new'?'block':'none';
+      });
+      updateLive();
+      last.scrollIntoView({behavior:'smooth',block:'center'});
+    }
+    else if(act==='del-row'){
+      var cards2=rowEls();
+      if(cards2.length<=1){ toast('لازم مجموعة واحدة على الأقل'); return; }
+      var rc=el.closest('.rowcard');
+      if(rc){ rc.remove(); updateLive(); }
+    }
+    else if(act==='pin-price'){
+      var pv=parseNum(document.getElementById('pt').value);
+      if(!(pv>0)){ toast('اكتب سعر الطن الأول'); return; }
+      DB.settings=DB.settings||{}; DB.settings.tonPrice=pv; save();
+      updateLive();
+      toast('تم تثبيت سعر الطن '+money(pv));
     }
     else if(act==='pick-work'){
       el.classList.toggle('on');
