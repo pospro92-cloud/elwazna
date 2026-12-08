@@ -552,7 +552,7 @@ function loadCard(m, extraPaid, hideSupply){
       (m.assocKg>0? '<div><span>وزن الجمعية (كجم والطن)</span><b>'+kgText(m.assocKg)+' ('+tonsText(m.assocKg)+')</b></div>' : '')+
       (m.agreed>0
         ? '<div><span>السعر المتفق عليه</span><b>'+money(m.agreed)+'</b></div>'
-        : '<div><span>سعر الطن (الفتة)</span><b>'+money(m.pricePerTon||0)+'</b></div>')+
+        : '<div><span>سعر الطن (الفئة)</span><b>'+money(m.pricePerTon||0)+'</b></div>')+
     '</div>'+
     '<div class="sum">'+
       '<div><span>إجمالي المبلغ</span><b>'+money(m.total)+'</b></div>'+
@@ -637,7 +637,7 @@ function viewLoad(sid, presetGroup){
       return '<button type="button" class="chip on" data-act="pick-work" data-work="'+w+'">'+w+'</button>';
     }).join('')+'</div>'+
     '<div class="conv" id="workHint">'+esc(DEFAULT_WORK)+'</div>';
-  var priceBlock='<div class="pricerow"><label class="f" for="pt">سعر الطن (الفتة)</label>'+
+  var priceBlock='<div class="pricerow"><label class="f" for="pt">سعر الطن (الفئة)</label>'+
       '<button type="button" class="chip" data-act="pin-price">ثبته</button></div>'+
     '<input class="inp" id="pt" inputmode="decimal" placeholder="0" value="'+pinned+'">'+
     '<div class="hint">لو ثبّتت السعر، هييجي معاك تلقائي في الحركة الجاية.</div>';
