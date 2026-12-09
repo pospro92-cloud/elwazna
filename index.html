@@ -2027,6 +2027,7 @@ function viewCash(sid){
       '<select class="inp" id="cassoc">'+SUPPLIES.map(function(sp){
         return '<option value="'+sp.id+'"'+(sp.id===(sid||'khairat')?' selected':'')+'>'+esc(sp.label)+'</option>';
       }).join('')+'</select>'+
+      '<div id="cbal"></div>'+
       '<label class="f" for="camt">المبلغ <em>(ج.م)</em></label>'+
       '<input class="inp" id="camt" inputmode="decimal" placeholder="0">'+
       '<label class="f" for="cnote">ملاحظة <em>(اختياري)</em></label>'+
@@ -2055,6 +2056,7 @@ function viewCash(sid){
         return '<button type="button" class="chip'+(i===0?' on':'')+'" data-act="pick-exp" data-desc="'+d+'">'+d+'</button>';
       }).join('')+'</div>'+
       '<input class="inp" id="edesc" placeholder="وصف المصروف" value="أكل">'+
+      '<div id="cbal"></div>'+
       '<label class="f" for="eamt">المبلغ <em>(ج.م)</em></label>'+
       '<input class="inp" id="eamt" inputmode="decimal" placeholder="0">'+
       '<label class="f" for="enote">ملاحظة <em>(اختياري)</em></label>'+
@@ -2117,15 +2119,68 @@ function saveExp(){
     note:(document.getElementById('enote').value||'').trim(), createdAt:Date.now()});
   save(); go('#/cash/'+(gid? sup : sup)); render(); toast('تم تسجيل المصروف');
 }
-function wireCash(){
-  var ps=document.getElementById('cperson'), as=document.getElementById('cassoc');
-  if(!ps||!as) return;
-  function upd(){
-    var op=ps.options[ps.selectedIndex];
-    var sup=op?op.getAttribute('data-supply'):'';
-    if(sup) as.value=sup;
+function cashBalBox(rows, after){
+  var h='<div class="card" style="padding:10px 12px;margin:12px 0 0;background:#fff;border:1px solid var(--line)">';
+  rows.forEach(function(r){
+    h+='<div style="display:flex;justify-content:space-between;gap:8px;font-size:14.5px;padding:3px 0">'+
+      '<span style="color:var(--muted)">'+r[0]+'</span>'+
+      '<b style="'+(r[2]?'color:'+r[2]:'')+'">'+money(r[1])+'</b></div>';
+  });
+  if(after!=null){
+    h+='<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:7px 0 2px;margin-top:4px;border-top:1px dashed var(--line)">'+
+      '<span style="font-weight:700">الباقي بعد العملية</span>'+
+      '<b style="font-size:17px;color:'+(after<0?'var(--red)':'var(--owed)')+'">'+money(after)+'</b></div>';
   }
-  ps.addEventListener('change',upd); upd();
+  h+='</div>';
+  return h;
+}
+function wireCash(){
+  var box=document.getElementById('cbal');
+  if(CASHTAB==='cash'){
+    var ps=document.getElementById('cperson'), as=document.getElementById('cassoc'), am=document.getElementById('camt');
+    if(!ps||!box) return;
+    function upd(){
+      var op=ps.options[ps.selectedIndex];
+      var sup=op?op.getAttribute('data-supply'):'';
+      if(sup && as) as.value=sup;
+      var name=ps.value||'';
+      var t=personStats(name);
+      var amt=parseNum(am?am.value:0);
+      box.innerHTML=cashBalBox([
+        ['المستحق عليه', t.due, ''],
+        ['اتدفع له', t.paid, 'var(--cash)'],
+        ['الباقي عليه', t.rest, t.rest<0?'var(--red)':'var(--owed)']
+      ], Math.round((t.rest-amt)*100)/100);
+    }
+    ps.addEventListener('change',upd);
+    if(am) am.addEventListener('input',upd);
+    upd();
+  } else {
+    var ge=document.getElementById('egroup'), ae=document.getElementById('eassoc'), am2=document.getElementById('eamt');
+    if(!box) return;
+    function upd2(){
+      var amt=parseNum(am2?am2.value:0);
+      if(EXPSCOPE==='group'){
+        if(!ge){ box.innerHTML=''; return; }
+        var gid=ge.value;
+        var bal=Math.round((crewDue(gid)-crewCash(gid)-crewExpTotal(gid))*100)/100;
+        box.innerHTML=cashBalBox([['الباقي للمجموعة', bal, bal<0?'var(--red)':'var(--owed)']],
+          Math.round((bal-amt)*100)/100);
+      } else {
+        if(!ae){ box.innerHTML=''; return; }
+        var sid=ae.value, t2=assocStats(sid);
+        box.innerHTML=cashBalBox([
+          ['إجمالي المستحق', t2.amount, ''],
+          ['اتدفع', t2.cash, 'var(--cash)'],
+          ['الباقي على الجهة', t2.rest, t2.rest<0?'var(--red)':'var(--owed)']
+        ], Math.round((t2.rest-amt)*100)/100);
+      }
+    }
+    if(ge) ge.addEventListener('change',upd2);
+    if(ae) ae.addEventListener('change',upd2);
+    if(am2) am2.addEventListener('input',upd2);
+    upd2();
+  }
 }
 function saveCash(){
   var ps=document.getElementById('cperson');
