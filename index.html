@@ -1814,7 +1814,7 @@ function viewReports(){
         'أجور المجموعات ('+money(NP.crews)+') ومصروفاتها ('+money(NP.crewExp)+') بتطلع من فلوس المجموعة نفسها وبتتحسب في كشفها لوحدها علشان تحاسبهم.</div>'+
     '</div>';
     h+='<div class="sec"><h2>الجهات</h2><span class="muted" style="font-size:13.5px">كل جهة في سطر</span></div>';
-    h+='<div class="card rlist">'+NP.bySupply.map(function(o){
+    h+='<div class="card rlist">'+NP.bySupply.filter(function(o){ return (o.kg>0 || o.sell>0 || o.buy>0); }).map(function(o){
       var buySide=isBuySide(o.id);
       return '<div class="rrow"><span class="rh"><b>'+esc(o.label)+'</b>'+
         '<span class="rr'+(buySide?'':' '+(o.profit<0?'neg':''))+'"'+(buySide?' style="color:var(--land)"':'')+'>'+
