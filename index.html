@@ -747,7 +747,7 @@ function ownerStats(name){
   ownerMoves(name).forEach(function(m){
     var tons=(m.kg||0)/1000;
     t.loads++; t.kg+=(m.kg||0);
-    t.buy+=(m.buyPrice||0)*tons;
+    t.buy+=moveBuyPrice(m)*tons;
     t.paid+=(m.ownerCash||0);
   });
   DB.moves.forEach(function(m){
@@ -787,10 +787,10 @@ function viewOwner(name){
     var lastDay=null;
     ms.forEach(function(m){
       if(m.date!==lastDay){ h+='<div class="daygroup">'+isoToDisp(m.date)+'</div>'; lastDay=m.date; }
-      var tons=(m.kg||0)/1000, val=Math.round((m.buyPrice||0)*tons*100)/100;
+      var tons=(m.kg||0)/1000, val=Math.round(moveBuyPrice(m)*tons*100)/100;
       h+='<div class="rrow"><span class="rh"><b>حركة '+num(m.no||0)+' · '+esc(supplyById(m.supply).label)+'</b>'+
         '<span class="rr">'+money(val)+'</span></span>'+
-        '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(m.buyPrice||0)+' · اتدفع '+money(m.ownerCash||0)+'</span></div>';
+        '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(moveBuyPrice(m))+' · اتدفع '+money(m.ownerCash||0)+'</span></div>';
     });
     h+='</div>';
   }
@@ -1152,7 +1152,86 @@ function viewBackup(){
   setBar('');
   return h;
 }
-function exportJSON(){ return JSON.stringify({app:'elwazna', version:1, exportedAt:new Date().toISOString(), groups:DB.groups, moves:DB.moves}, null, 2); }
+var MOVE_KINDS=['load','pay','cash','cexp'];
+var KIND_AR={load:'حمولة',pay:'دفعة مجموعة',cash:'نقدية',cexp:'مصروف مجموعة'};
+function exportJSON(){
+  return JSON.stringify({
+    app:'elwazna', version:2, exportedAt:new Date().toISOString(),
+    counter:DB.counter||0, settings:DB.settings||{},
+    groups:DB.groups, moves:DB.moves
+  }, null, 2);
+}
+function backupCounts(moves){
+  var c={load:0,pay:0,cash:0,cexp:0};
+  (moves||[]).forEach(function(m){
+    var k=(m && m.kind==null)?'load':(m||{}).kind;
+    if(c[k]!=null) c[k]++;
+  });
+  return c;
+}
+function countsText(c){
+  return 'حمولات '+num(c.load||0)+' · دفعات مجموعات '+num(c.pay||0)+' · نقدية '+num(c.cash||0)+' · مصروفات مجموعات '+num(c.cexp||0);
+}
+function validateBackup(d){
+  var problems=[];
+  if(!d || typeof d!=='object' || Array.isArray(d)) return {problems:['الملف مش نسخة من الوزنة']};
+  if(!Array.isArray(d.groups)) problems.push('مفيش قائمة جهات في النسخة');
+  if(!Array.isArray(d.moves)) problems.push('مفيش قائمة حركات في النسخة');
+  if(problems.length) return {problems:problems};
+  var counts={load:0,pay:0,cash:0,cexp:0}, bad=[];
+  d.moves.forEach(function(m,i){
+    var label='سطر '+(i+1);
+    if(!m || typeof m!=='object' || Array.isArray(m)){ bad.push(label+': مش سجل صالح'); return; }
+    var k=(m.kind==null || m.kind==='')?'load':m.kind;
+    if(MOVE_KINDS.indexOf(k)<0){ bad.push(label+': نوع غير معروف «'+String(m.kind)+'»'); return; }
+    if(k==='load'){
+      var kgOk=(m.kg!=null && !isNaN(Number(m.kg))) || (m.tons!=null && !isNaN(Number(m.tons)));
+      if(!kgOk) bad.push(label+' (حمولة): الوزن ناقص أو مش رقم');
+      if(m.total!=null && isNaN(Number(m.total))) bad.push(label+' (حمولة): إجمالي المبلغ مش رقم');
+      if(m.date && !/^\d{4}-\d{2}-\d{2}$/.test(String(m.date))) bad.push(label+': التاريخ مش بصيغة سنة-شهر-يوم');
+    } else {
+      if(m.amount==null || isNaN(Number(m.amount))) bad.push(label+' ('+KIND_AR[k]+'): المبلغ ناقص أو مش رقم');
+      if(k==='cash' && !String(m.person||'').trim()) bad.push(label+' (نقدية): الشخص ناقص');
+      if(k==='cexp' && !m.groupId) bad.push(label+' (مصروف مجموعة): المجموعة ناقصة');
+      if(m.date && !/^\d{4}-\d{2}-\d{2}$/.test(String(m.date))) bad.push(label+': التاريخ مش بصيغة سنة-شهر-يوم');
+    }
+    counts[k]++;
+  });
+  if(bad.length) return {problems:bad.slice(0,8), badCount:bad.length, counts:counts};
+  return {problems:[], counts:counts};
+}
+function normalizeMoves(list){
+  var maxNo=0;
+  list.forEach(function(m){ if(typeof m.no==='number' && m.no>maxNo) maxNo=m.no; });
+  return list.map(function(src){
+    var m={}; Object.keys(src).forEach(function(k){ m[k]=src[k]; });
+    if(m.kind==null || m.kind==='') m.kind='load';
+    if(typeof m.no!=='number') m.no=++maxNo;
+    if(m.kind==='load'){
+      if(m.kg==null) m.kg=Math.round((m.tons||0)*1000);
+      if(m.pricePerTon==null) m.pricePerTon=m.price||0;
+      if(m.agreed==null) m.agreed=0;
+      if(m.cash==null) m.cash=(m.paid||0);
+      if(m.exp==null) m.exp=0;
+      if(m.crewRate==null) m.crewRate=0;
+      if(m.ownerCash==null) m.ownerCash=0;
+      m.paid=Math.round(((m.cash||0)+(m.exp||0))*100)/100;
+    } else if(m.kind==='pay'){
+      if(m.cash==null) m.cash=(m.amount||0);
+      if(m.exp==null) m.exp=0;
+      m.amount=Math.round(((m.cash||0)+(m.exp||0))*100)/100;
+    } else if(m.kind==='cash'){
+      m.amount=Math.round((Number(m.amount)||0)*100)/100;
+      if(!m.supply) m.supply='khairat';
+      if(m.note==null) m.note='';
+    } else if(m.kind==='cexp'){
+      m.amount=Math.round((Number(m.amount)||0)*100)/100;
+      if(m.note==null) m.note='';
+      if(m.desc==null) m.desc='مصروف';
+    }
+    return m;
+  });
+}
 function doExport(){
   var text=exportJSON();
   try{
@@ -1165,13 +1244,33 @@ function doExport(){
     toast('تم تنزيل النسخة');
   }catch(e){ openCopy(text,'انسخ النسخة'); }
 }
+function importProblemsSheet(v){
+  var list=v.problems.map(function(t){ return '<div class="rmeta" style="color:#B3261E;margin:6px 0">'+esc(t)+'</div>'; }).join('');
+  openSheet('<h3>النسخة فيها سطور مش مفهومة</h3>'+
+    '<p>مستوردتش حاجة. البيانات الحالية زي ما هي.</p>'+
+    (v.badCount>v.problems.length? '<div class="hint">وفي '+(v.badCount-v.problems.length)+' مشكلة كمان في الملف.</div>':'')+
+    list+
+    '<button class="btn ghost" data-act="close-sheet" style="margin-top:12px">تمام</button>');
+}
 function importData(text){
   var d;
   try{ d=JSON.parse(text); }catch(e){ toast('النص مش نسخة صالحة'); return; }
-  if(!d||!Array.isArray(d.groups)||!Array.isArray(d.moves)){ toast('الملف مش نسخة من الوزنة'); return; }
-  confirmSheet('استيراد النسخة','هيتم استبدال كل البيانات الحالية بالنسخة دي. متأكد؟','استورد',function(){
-    DB={groups:d.groups, moves:d.moves.map(function(m){ m.kind = m.kind==='pay'?'pay':'load'; return m; })};
-    save(); go('#/'); render(); toast('تم الاستيراد');
+  var v=validateBackup(d);
+  if(v.problems.length){ importProblemsSheet(v); return; }
+  var msg=countsText(v.counts)+'. هيتم استبدال كل البيانات الحالية بالنسخة دي. متأكد؟';
+  confirmSheet('استيراد النسخة', msg, 'استورد', function(){
+    var moves=normalizeMoves(d.moves);
+    var maxNo=0;
+    moves.forEach(function(m){ if(typeof m.no==='number' && m.no>maxNo) maxNo=m.no; });
+    var counter=Math.max(typeof d.counter==='number'?d.counter:0, maxNo);
+    DB={
+      groups:d.groups,
+      moves:moves,
+      settings:(d.settings && typeof d.settings==='object')?d.settings:{},
+      counter:counter
+    };
+    save(); go('#/'); render();
+    toast('تم الاستيراد · '+countsText(backupCounts(moves)));
   },false);
 }
 
@@ -2132,4 +2231,4 @@ window.addEventListener('hashchange',render);
 render();
 </script>
 </body>
-</html>
+      </html>
