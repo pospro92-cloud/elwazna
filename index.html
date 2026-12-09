@@ -1619,7 +1619,7 @@ function netProfit(){
     t.sell+=sell; t.buy+=buy; t.crews+=crew; t.exp+=exp;
     t.per.push({id:m.id,no:m.no,date:m.date,supply:m.supply,person:m.person||'',kg:m.kg||0,
       sell:Math.round(sell*100)/100,buy:Math.round(buy*100)/100,crew:crew,exp:exp,
-      profit:Math.round((sell-buy-crew-exp)*100)/100});
+      profit:Math.round((sell-buy)*100)/100});
   });
   scopeMoves().forEach(function(m){
     if(m.kind==='pay') t.exp+=(m.exp||0);
@@ -1635,11 +1635,12 @@ function netProfit(){
       o.sell+=r.sell; o.buy+=r.buy; o.crews+=r.crew; o.exp+=r.exp; o.kg+=r.kg;
     });
     ['sell','buy','crews','exp'].forEach(function(k){ o[k]=Math.round(o[k]*100)/100; });
-    o.profit=Math.round((o.sell-o.buy-o.crews-o.exp)*100)/100;
+    o.profit=Math.round((o.sell-o.buy)*100)/100;
     return o;
   });
   ['sell','buy','crews','exp','crewExp'].forEach(function(k){ t[k]=Math.round(t[k]*100)/100; });
-  t.net=Math.round((t.sell-t.buy-t.crews-t.exp)*100)/100;
+  /* صافي الربح = البيع − الشراء بس. الأجور والمصروفات بتاعة المجموعات بتتحسب في كشفها */
+  t.net=Math.round((t.sell-t.buy)*100)/100;
   t.per.sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')) || (b.no||0)-(a.no||0); });
   return t;
 }
@@ -1807,18 +1808,18 @@ function viewReports(){
       '<div class="kv" style="margin:0">'+
         pline('إجمالي البيع للجمعيات',NP.sell,'var(--assoc)')+
         pline('إجمالي الشراء من أراضي الملاك',NP.buy,'var(--land)')+
-        pline('أجور المجموعات',NP.crews,'var(--crew)')+
-        pline('المصروفات',NP.exp,'var(--exp)')+
       '</div>'+
       '<div class="restline" style="margin-top:12px"><span>صافي الربح</span><b style="font-size:20px;color:'+(NP.net<0?'var(--red)':'var(--cash)')+'">'+money(NP.net)+'</b></div>'+
-      '<div class="hint" style="margin:10px 0 0">أجور المجموعات = وزن كل مجموعة × سعر طن الحركة. '+
-        'مصروفات المجموعات المسجلة (أكل/شاي/مواصلات) '+money(NP.crewExp)+' متحسبة جوه الأجور، فمش بتتزود تاني في سطر المصروفات.</div>'+
+      '<div class="hint" style="margin:10px 0 0">صافي الربح = إجمالي البيع − إجمالي الشراء. '+
+        'أجور المجموعات ('+money(NP.crews)+') ومصروفاتها ('+money(NP.crewExp)+') بتطلع من فلوس المجموعة نفسها وبتتحسب في كشفها لوحدها علشان تحاسبهم.</div>'+
     '</div>';
     h+='<div class="sec"><h2>الجهات</h2><span class="muted" style="font-size:13.5px">كل جهة في سطر</span></div>';
     h+='<div class="card rlist">'+NP.bySupply.map(function(o){
+      var buySide=isBuySide(o.id);
       return '<div class="rrow"><span class="rh"><b>'+esc(o.label)+'</b>'+
-        '<span class="rr'+(o.profit<0?' neg':'')+'">'+money(o.profit)+'</span></span>'+
-        '<span class="rmeta">'+tonsText(o.kg)+' · بيع '+money(o.sell)+' · شراء '+money(o.buy)+' · أجور '+money(o.crews)+' · مصروفات '+money(o.exp)+'</span></div>';
+        '<span class="rr'+(buySide?'':' '+(o.profit<0?'neg':''))+'"'+(buySide?' style="color:var(--land)"':'')+'>'+
+        money(buySide? o.buy : o.profit)+'</span></span>'+
+        '<span class="rmeta">'+tonsText(o.kg)+' · '+(buySide? 'تكلفة الشراء '+money(o.buy) : 'بيع '+money(o.sell)+' · شراء '+money(o.buy))+'</span></div>';
     }).join('')+'</div>';
     h+='<div class="sec"><h2>حركة بحركة</h2><span class="muted" style="font-size:13.5px">'+esc(rangeLabel())+'</span></div>';
     if(!NP.per.length){
@@ -1828,7 +1829,7 @@ function viewReports(){
         return '<div class="rrow"><span class="rh"><b>حركة '+num(r.no||0)+' · '+esc(supplyById(r.supply).label)+'</b>'+
           '<span class="rr'+(r.profit<0?' neg':'')+'">'+money(r.profit)+'</span></span>'+
           '<span class="rmeta">'+isoToDisp(r.date)+(r.person?' · '+esc(r.person):'')+' · '+tonsText(r.kg)+'</span>'+
-          '<span class="rmeta">بيع '+money(r.sell)+' · شراء '+money(r.buy)+' · أجور '+money(r.crew)+' · مصروفات '+money(r.exp)+'</span></div>';
+          '<span class="rmeta">بيع '+money(r.sell)+' · شراء '+money(r.buy)+'</span></div>';
       }).join('')+'</div>';
     }
     h+='<div class="repfoot"><button class="btn ghost" data-act="share-report">شير التقرير</button>'+
