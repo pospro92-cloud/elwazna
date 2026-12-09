@@ -13,6 +13,9 @@
   --bg:#F3F0E8; --card:#FFFFFF; --ink:#16211B; --muted:#5E6C63; --line:#E3DFD4;
   --green:#1B6B4A; --green-d:#134F37; --green-soft:#E8F1EB; --red:#A5341F; --red-soft:#FBEBE7;
   --amber:#7A5200; --shadow:0 1px 2px rgba(20,35,28,.07),0 10px 24px rgba(20,35,28,.06);
+  --assoc:#1F5FA8; --assoc-soft:#E9F1FA; --land:#8A5A1E; --land-soft:#F8F0E4;
+  --crew:#6B3FA0; --crew-soft:#F1EBF9; --cash:#1E7D46; --cash-soft:#E7F3EC;
+  --exp:#C0392B; --exp-soft:#FBEBE8; --owed:#8A3B00;
   --r:16px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -236,6 +239,19 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 .assoc .ah .chev{color:#B4BDB6;font-size:18px}
 .assoc .ameta{font-size:13px;color:var(--muted);margin-top:3px}
 .assoc .agrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.assoc{border-right:6px solid var(--assoc)}
+.assoc.land{border-right-color:var(--land)}
+.assoc .ah b{color:var(--assoc)}
+.assoc.land .ah b{color:var(--land)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 12px}
+.legend span{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:600}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.tintassoc{background:var(--assoc-soft);border:1px solid #CBDCEE}
+.tintland{background:var(--land-soft);border:1px solid #E7D6BE}
+.tintcash{background:var(--cash-soft);border:1px solid #CDE5D7}
+.tintexp{background:var(--exp-soft);border:1px solid #F0D2CC}
+.owedline{color:var(--owed)}
+.owedline.neg{color:var(--red)}
 .assoc .agrid div{display:flex;flex-direction:column;gap:1px}
 .assoc .agrid span{font-size:12.5px;color:var(--muted)}
 .assoc .agrid b{font-size:16px;font-weight:700;direction:ltr;text-align:right}
@@ -399,11 +415,12 @@ function assocStats(sid, range){
     t.loads++; t.kg+=(m.kg||0); t.amount+=(m.total||0);
     t.cash+=(m.cash||0); t.exp+=(m.exp||0);
     t.profit+=moveProfit(m);
-    t.buy+=Math.round((m.buyPrice||0)*((m.kg||0)/1000)*100)/100;
+    t.buy+=Math.round(moveBuyPrice(m)*((m.kg||0)/1000)*100)/100;
   });
   t.amount=Math.round(t.amount*100)/100;
   t.cash=Math.round(t.cash*100)/100; t.exp=Math.round(t.exp*100)/100;
   t.buy=Math.round(t.buy*100)/100; t.profit=Math.round(t.profit*100)/100;
+  if(isBuySide(sid)) t.amount=t.buy;
   t.personCash = Math.round(DB.moves.filter(function(m){
     return m.kind==='cash' && (m.supply||'')===sid && (!range || inRangeR(m,range));
   }).reduce(function(a,b){ return a+(b.amount||0); },0)*100)/100;
@@ -422,6 +439,8 @@ function inRangeR(m, range){
   if(range.to && d>range.to) return false;
   return true;
 }
+function partyColor(id){ return isBuySide(id) ? 'var(--land)' : 'var(--assoc)'; }
+function partySoft(id){ return isBuySide(id) ? 'var(--land-soft)' : 'var(--assoc-soft)'; }
 function isBuySide(sid){ return sid==='amlk'; }
 function moveBuyPrice(m){
   if(m.kind!=='load') return 0;
@@ -617,16 +636,23 @@ function viewHome(){
   if(!storageOK){
     html+='<div class="warnbox">المتصفح مش بيسمح بالحفظ هنا. لو فتحت الملف من متصفح الموبايل عادي هيحفظ كل حاجة.</div>';
   }
+  html+='<div class="legend">'+
+    '<span><i style="background:var(--assoc)"></i>الجمعيات</span>'+
+    '<span><i style="background:var(--land)"></i>أراضي الملاك</span>'+
+    '<span><i style="background:var(--crew)"></i>المجموعات</span>'+
+    '<span><i style="background:var(--cash)"></i>النقدية</span>'+
+    '<span><i style="background:var(--exp)"></i>المصروفات</span>'+
+  '</div>';
   html+='<div class="sec"><h2>الجهات</h2><a href="#/reports">التقارير</a><a href="#/expenses" style="margin-right:12px">المصروفات</a><a href="#/cash" style="margin-right:12px">النقدية</a><a href="#/manage" style="margin-right:12px">المجموعات</a></div>';
   html+='<div class="glist">';
   SUPPLIES.forEach(function(sp){
     var t=assocStats(sp.id);
-    html+='<button class="assoc" data-act="open-assoc" data-id="'+sp.id+'">'+
+    html+='<button class="assoc'+(isBuySide(sp.id)?' land':'')+'" data-act="open-assoc" data-id="'+sp.id+'">'+
       '<div class="ah"><b>'+sp.label+'</b><span class="chev">‹</span></div>'+
       '<div class="ameta">'+plural(t.loads,'حركة واحدة','حركتان','حركات','حركة')+' · '+tonsText(t.kg)+'</div>'+
       '<div class="agrid">'+
         '<div><span>إجمالي المبلغ</span><b>'+money(t.amount)+'</b></div>'+
-        '<div><span>الباقي</span><b class="rest'+(t.rest<0?' neg':'')+'">'+money(t.rest)+'</b></div>'+
+        '<div><span>الباقي</span><b class="rest owedline'+(t.rest<0?' neg':'')+'">'+money(t.rest)+'</b></div>'+
       '</div></button>';
   });
   html+='</div>';
@@ -649,9 +675,11 @@ function viewAssoc(sid){
   if(ARANGE.sid!==sid){ ARANGE.sid=sid; ARANGE.from=''; ARANGE.to=''; }
   var t=assocStats(sid, ARANGE), alloc=moveAlloc();
   setTop({title:sp.label, sub:'الحساب والحركات', back:true, noMenu:true});
+  var pcol=partyColor(sid);
   var html='<div class="printonly"><h1>كشف حساب — '+esc(sp.label)+'</h1>'+
     '<div>'+esc(arangeLabel())+' · '+isoToDisp(todayISO())+'</div></div>';
   var mFrom=(function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; })();
+  html+='<div style="height:6px;border-radius:999px;background:'+pcol+';margin:0 0 12px"></div>';
   html+='<div class="card" style="padding:14px 16px">'+
     '<div class="row2">'+
       '<div><label class="f" style="margin-top:0" for="afrom">من تاريخ</label>'+
@@ -865,9 +893,9 @@ function loadCard(m, extraPaid, hideSupply){
       ((m.exp||0)>0? '<div><span>مصروفات</span><b>'+money(m.exp||0)+'</b></div>' : '')+
     '</div>'+
     '<div class="sum">'+
-      '<div><span>إجمالي المبلغ</span><b>'+money(m.total)+'</b></div>'+
+      '<div><span>'+(isBuySide(m.supply)?'قيمة الشراء':'إجمالي المبلغ')+'</span><b>'+money(isBuySide(m.supply)? Math.round(moveBuyPrice(m)*((m.kg||0)/1000)*100)/100 : m.total)+'</b></div>'+
       (moveProfit(m)!==0? '<div><span>الربح</span><b>'+money(moveProfit(m))+'</b></div>' : '<div><span>إجمالي المدفوع</span><b>'+money((m.paid||0)+extraPaid)+'</b></div>')+
-      '<div><span>الباقي</span><b class="rem">'+money(m.total-(m.cash||0)-extraPaid)+'</b></div>'+
+      '<div><span>الباقي</span><b class="rem">'+money((isBuySide(m.supply)? Math.round(moveBuyPrice(m)*((m.kg||0)/1000)*100)/100 : m.total)-(m.cash||0)-extraPaid)+'</b></div>'+
     '</div>'+
     (extraPaid>0?'<div class="mvnote">منها دفعة مسجلة على المجموعة: '+money(extraPaid)+'</div>':'')+
     (m.note?'<div class="mvnote">'+esc(m.note)+'</div>':'')+
@@ -1589,15 +1617,15 @@ function viewReports(){
   h+='<div class="sec"><h2>'+esc(REP_TITLES[REP_KIND])+'</h2><span class="muted" style="font-size:13.5px">'+esc(rangeLabel())+'</span></div>';
   var NP=(REP_KIND==='profit')?netProfit():null;
   if(NP){
-    function pline(k,v,cls){ return '<div class="'+cls+'"><span>'+k+'</span><b>'+money(v)+'</b></div>'; }
+    function pline(k,v,col){ return '<div><span>'+k+'</span><b'+(col?' style="color:'+col+'"':'')+'>'+money(v)+'</b></div>'; }
     h+='<div class="card" style="padding:14px 16px">'+
       '<div class="kv" style="margin:0">'+
-        pline('إجمالي البيع للجمعيات',NP.sell,'')+
-        pline('إجمالي الشراء من أراضي الملاك',NP.buy,'')+
-        pline('أجور المجموعات',NP.crews,'')+
-        pline('المصروفات',NP.exp,'')+
+        pline('إجمالي البيع للجمعيات',NP.sell,'var(--assoc)')+
+        pline('إجمالي الشراء من أراضي الملاك',NP.buy,'var(--land)')+
+        pline('أجور المجموعات',NP.crews,'var(--crew)')+
+        pline('المصروفات',NP.exp,'var(--exp)')+
       '</div>'+
-      '<div class="restline" style="margin-top:12px"><span>صافي الربح</span><b style="font-size:20px">'+money(NP.net)+'</b></div>'+
+      '<div class="restline" style="margin-top:12px"><span>صافي الربح</span><b style="font-size:20px;color:'+(NP.net<0?'var(--red)':'var(--cash)')+'">'+money(NP.net)+'</b></div>'+
       '<div class="hint" style="margin:10px 0 0">أجور المجموعات = وزن كل مجموعة × سعر طن الحركة. '+
         'مصروفات المجموعات المسجلة (أكل/شاي/مواصلات) '+money(NP.crewExp)+' متحسبة جوه الأجور، فمش بتتزود تاني في سطر المصروفات.</div>'+
     '</div>';
@@ -1982,12 +2010,12 @@ function viewCash(sid){
   });
   setTop({title:'النقدية', sub:'دفعات ومصروفات', back:true, noMenu:true});
   var h='<div class="chips" style="margin-bottom:12px">'+
-    '<button class="chip'+(CASHTAB==='cash'?' on':'')+'" data-act="cash-tab" data-tab="cash">نقدية</button>'+
-    '<button class="chip'+(CASHTAB==='exp'?' on':'')+'" data-act="cash-tab" data-tab="exp">مصروف</button>'+
+    '<button class="chip'+(CASHTAB==='cash'?' on':'')+'" data-act="cash-tab" data-tab="cash" style="'+(CASHTAB==='cash'?'background:var(--cash);color:#fff;border-color:var(--cash)':'color:var(--cash)')+'">نقدية</button>'+
+    '<button class="chip'+(CASHTAB==='exp'?' on':'')+'" data-act="cash-tab" data-tab="exp" style="'+(CASHTAB==='exp'?'background:var(--exp);color:#fff;border-color:var(--exp)':'color:var(--exp)')+'">مصروف</button>'+
   '</div>';
 
   if(CASHTAB==='cash'){
-    h+='<form id="cashForm" novalidate><div class="card" style="padding:16px 16px 18px">'+
+    h+='<form id="cashForm" novalidate><div class="card tintcash" style="padding:16px 16px 18px">'+
       '<label class="f" style="margin-top:0" for="cdt">التاريخ</label>'+
       '<input class="inp" id="cdt" inputmode="numeric" value="'+isoToDisp(todayISO())+'">'+
       '<label class="f" for="cperson">الشخص</label>'+
@@ -2007,7 +2035,7 @@ function viewCash(sid){
     '</div></form>';
   } else {
     var gopts=DB.groups.map(function(g){ return '<option value="'+g.id+'">'+esc(g.name)+'</option>'; }).join('');
-    h+='<form id="expForm" novalidate><div class="card" style="padding:16px 16px 18px">'+
+    h+='<form id="expForm" novalidate><div class="card tintexp" style="padding:16px 16px 18px">'+
       '<label class="f" style="margin-top:0" for="edt">التاريخ</label>'+
       '<input class="inp" id="edt" inputmode="numeric" value="'+isoToDisp(todayISO())+'">'+
       '<label class="f">المصروف على إيه</label>'+
