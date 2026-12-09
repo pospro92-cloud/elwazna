@@ -622,14 +622,13 @@ function setTop(opts){
 function viewHome(){
   setTop({title:'الوزنة', flat:false, noMenu:false});
   var moves=DB.moves.length;
-  var profit=0, owedAssoc=0, owedOwners=0;
+  var profit=netProfit().net, owedAssoc=0, owedOwners=0;
   SUPPLIES.forEach(function(sp){
     var t=assocStats(sp.id);
-    profit+=t.profit;
     if(isBuySide(sp.id)) owedOwners+=t.rest; else owedAssoc+=t.rest;
   });
   var html='<div class="card totalcard">'+
-    '<div class="lbl">الربح من التوريد</div>'+
+    '<div class="lbl">صافي الربح</div>'+
     '<div class="big" style="direction:ltr;text-align:right">'+money(profit)+'</div>'+
     '<div class="sub">الباقي عند الجمعيات: '+money(owedAssoc)+' · مستحق لأراضي الملاك: '+money(owedOwners)+'</div>'+
   '</div>';
