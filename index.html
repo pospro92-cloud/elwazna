@@ -877,7 +877,7 @@ function viewOwner(name){
       var tons=(m.kg||0)/1000, val=Math.round(moveBuyPrice(m)*tons*100)/100;
       h+='<div class="rrow"><span class="rh"><b>حركة '+num(m.no||0)+' · '+esc(supplyById(m.supply).label)+'</b>'+
         '<span class="rr">'+money(val)+'</span></span>'+
-        '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(moveBuyPrice(m))+' · اتدفع '+money(m.ownerCash||0)+'</span></div>';
+        '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(moveBuyPrice(m))+'</span></div>';
     });
     h+='</div>';
   }
@@ -918,14 +918,14 @@ function loadCard(m, extraPaid, hideSupply){
   var sp=supplyById(m.supply);
   extraPaid = extraPaid||0;
   var h='<div class="mv load">'+
-    '<div class="mvh"><div class="h1"><b>'+(hideSupply? esc(m.groupName||sp.label) : esc(sp.label))+'</b><small>حركة '+(m.no||'—')+' · '+isoToDisp(m.date)+'</small></div>'+
+    '<div class="mvh"><div class="h1"><b>'+(hideSupply? esc((m.groupId&&groupById(m.groupId)?groupById(m.groupId).name:m.groupName)||sp.label) : esc(sp.label))+'</b><small>حركة '+(m.no||'—')+' · '+isoToDisp(m.date)+'</small></div>'+
     '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></div>'+
     '<div class="kv">'+
       '<div><span>'+esc(sp.person)+'</span><b>'+esc(m.person||'—')+'</b></div>'+
       '<div><span>'+esc(sp.extra)+'</span><b>'+esc(m.extra||'—')+'</b></div>'+
       '<div><span>السائق / السيارة</span><b>'+esc([m.driver,m.car].filter(Boolean).join(' · ')||'—')+'</b></div>'+
       (typeof m.ibraya!=='undefined'? '<div><span>السائق أخذ إكرامية</span><b>'+(m.ibraya?'أيوه':'لأ')+'</b></div>' : '')+
-      '<div><span>اسم المجموعة</span><b>'+esc(m.groupName||'')+'</b></div>'+
+      '<div><span>اسم المجموعة</span><b>'+esc((m.groupId&&groupById(m.groupId)?groupById(m.groupId).name:m.groupName)||'—')+'</b></div>'+
       '<div><span>نوع الشغل</span><b>'+esc(moveWork(m))+'</b></div>'+
       '<div><span>الوزن (كجم والطن)</span><b>'+kgText(m.kg||0)+' ('+tonsText(m.kg||0)+')</b></div>'+
       (m.assocKg>0? '<div><span>وزن الجمعية (كجم والطن)</span><b>'+kgText(m.assocKg)+' ('+tonsText(m.assocKg)+')</b></div>' : '')+
@@ -939,8 +939,8 @@ function loadCard(m, extraPaid, hideSupply){
     '</div>'+
     '<div class="sum">'+
       '<div><span>'+(isBuySide(m.supply)?'قيمة الشراء':'إجمالي المبلغ')+'</span><b>'+money(isBuySide(m.supply)? Math.round(moveBuyPrice(m)*((m.kg||0)/1000)*100)/100 : m.total)+'</b></div>'+
-      (moveProfit(m)!==0? '<div><span>الربح</span><b>'+money(moveProfit(m))+'</b></div>' : '<div><span>إجمالي المدفوع</span><b>'+money((m.paid||0)+extraPaid)+'</b></div>')+
-      '<div><span>الباقي</span><b class="rem">'+money((isBuySide(m.supply)? Math.round(moveBuyPrice(m)*((m.kg||0)/1000)*100)/100 : m.total)-(m.cash||0)-extraPaid)+'</b></div>'+
+      (m.groupId? '<div><span>مستحق المجموعة</span><b>'+money(crewDueOf(m))+'</b></div>' : '')+
+      (moveProfit(m)!==0? '<div><span>الربح</span><b>'+money(moveProfit(m))+'</b></div>' : '')+
     '</div>'+
     (extraPaid>0?'<div class="mvnote">منها دفعة مسجلة على المجموعة: '+money(extraPaid)+'</div>':'')+
     (m.note?'<div class="mvnote">'+esc(m.note)+'</div>':'')+
@@ -1574,9 +1574,16 @@ function sumMoves(list){
   var t={count:0,kg:0,amount:0,paid:0,rest:0,cash:0,exp:0,profit:0};
   list.forEach(function(m){
     t.count++;
-    if(m.kind==='load'){ t.kg+=(m.kg||0); t.amount+=(m.total||0); t.paid+=(m.cash||0); }
-    else { t.paid+=(m.amount||0); }
-    t.cash+=(m.cash||0); t.exp+=(m.exp||0);
+    if(m.kind==='load'){
+      t.kg+=(m.kg||0); t.amount+=(m.total||0);
+      t.paid+=(m.cash||0); t.cash+=(m.cash||0); t.exp+=(m.exp||0);
+    } else if(m.kind==='cash'){
+      t.paid+=(m.amount||0); t.cash+=(m.amount||0);
+    } else if(m.kind==='cexp'){
+      t.exp+=(m.amount||0);
+    } else if(m.kind==='pay'){
+      t.paid+=(m.cash!=null?m.cash:(m.amount||0)); t.cash+=(m.cash!=null?m.cash:(m.amount||0)); t.exp+=(m.exp||0);
+    }
     t.profit+=moveProfit(m);
   });
   t.amount=Math.round(t.amount*100)/100; t.paid=Math.round(t.paid*100)/100;
@@ -1657,9 +1664,16 @@ function reportRows(kind){
     }).sort(function(a,b){ return b.profit-a.profit; });
   }
   function bucket(key,label,sub,gid){
-    if(!map[key]){ map[key]={key:key,label:label,sub:sub||'',gid:gid||'',kg:0,amount:0,paid:0,rest:0,count:0}; order.push(key); }
+    if(!map[key]){ map[key]={key:key,label:label,sub:sub||'',gid:gid||'',kg:0,amount:0,paid:0,exp:0,rest:0,count:0}; order.push(key); }
     return map[key];
   }
+  /* الدفوع بقت من حركة النقدية، مش من خانة المدفوع القديمة على الحركة */
+  var cashAll=DB.moves.filter(function(m){
+    if(m.kind!=='cash') return false;
+    if(!inRange(m)) return false;
+    if(ASSOC && (m.supply||'')!==ASSOC) return false;
+    return true;
+  });
   list.forEach(function(m){
     if(m.kind==='load' && kind==='group'){
       var gg0=groupById(m.groupId);
@@ -1676,15 +1690,27 @@ function reportRows(kind){
       var b=bucket(key,label,sub,gid);
       b.kg+=(m.kg||0); b.amount+=(m.total||0); b.paid+=(m.paid||0); b.count++;
     } else if(kind==='group' || kind==='debt'){
+      if(!m.groupId) return;
       var g2=groupById(m.groupId);
       var b2=bucket('g:'+m.groupId, g2?g2.name:(m.groupName||'من غير مجموعة'), '', m.groupId);
       if(m.kind==='pay') b2.paid+=(m.cash!=null?m.cash:(m.amount||0));
-      else b2.exp+=(m.amount||0);
+      else if(m.kind==='cexp') b2.exp+=(m.amount||0);
       b2.count++;
     }
   });
+  /* النقدية بتتحسب مرة واحدة لكل جهة، مش مع كل حركة */
+  var cashByGroup={}, cashByPerson={}, cashBySupply={};
+  cashAll.forEach(function(c){
+    if(c.groupId){ cashByGroup[c.groupId]=(cashByGroup[c.groupId]||0)+(c.amount||0); return; }
+    var sp=(c.supply||'khairat');
+    cashBySupply[sp]=(cashBySupply[sp]||0)+(c.amount||0);
+    if(c.person) cashByPerson[c.person]=(cashByPerson[c.person]||0)+(c.amount||0);
+  });
   var rows=order.map(function(k){
     var b=map[k];
+    if(kind==='person' && cashByPerson[b.label]) b.paid+=cashByPerson[b.label];
+    if(kind==='supply' && cashBySupply[b.key.slice(2)]) b.paid+=cashBySupply[b.key.slice(2)];
+    if((kind==='group'||kind==='debt') && b.gid && cashByGroup[b.gid]) b.paid+=cashByGroup[b.gid];
     b.amount=Math.round(b.amount*100)/100; b.paid=Math.round(b.paid*100)/100;
     b.exp=Math.round((b.exp||0)*100)/100;
     b.rest=Math.round((b.amount-b.paid-(b.exp||0))*100)/100;
@@ -1710,7 +1736,9 @@ function reportText(kind){
   if(kind==='debt'){
     L.push('*إجمالي المديونيات: '+money(rows.reduce(function(a,b){return a+b.rest;},0))+'*');
   } else {
-    L.push('المجموع — الوزن: '+tonsText(t.kg)+' · إجمالي المبلغ: '+money(t.amount)+' · المدفوع: '+money(t.paid)+' · الباقي: '+money(t.rest));
+    var rt={kg:0,amount:0,paid:0,rest:0};
+    rows.forEach(function(r){ rt.kg+=(r.kg||0); rt.amount+=(r.amount||0); rt.paid+=(r.paid||0); rt.rest+=(r.rest||0); });
+    L.push('المجموع — الوزن: '+tonsText(rt.kg)+' · إجمالي المبلغ: '+money(rt.amount)+' · المدفوع: '+money(rt.paid)+' · الباقي: '+money(rt.rest));
     L.push('عدد الحركات: '+num(t.count));
   }
   L.push('— الوزنة');
@@ -1817,24 +1845,20 @@ function viewReports(){
     h+='<div class="card empty"><b>'+(REP_KIND==='debt'?'مفيش مديونيات':'مفيش حركات')+'</b>'+(REP_KIND==='debt'?'كل المجموعات مسددة في الفترة دي.':'جرّب توسّع الفترة أو سجّل حمولة الأول.')+'</div>';
   } else {
     h+='<div class="card rlist">'+rows.map(repRowHtml).join('')+'</div>';
-    if(REP_KIND==='group'||REP_KIND==='debt'){
-      var st=sumMoves(scopeMoves().filter(function(m){ return rows.some(function(r){ return r.gid===m.groupId; }); }));
-      h+='<div class="card" style="padding:12px 14px;margin-top:10px"><div class="kv" style="margin:0">'+
-        '<div><span>الوزن</span><b>'+kgText(st.kg)+' ('+tonsText(st.kg)+')</b></div>'+
-        '<div><span>إجمالي المبلغ</span><b>'+money(st.amount)+'</b></div>'+
-        '<div><span>المدفوع</span><b>'+money(st.paid)+'</b></div>'+
-        '<div><span>الباقي</span><b>'+money(st.rest)+'</b></div>'+
-      '</div></div>';
-    } else {
-      var lo=sumMoves(scopeMoves().filter(function(m){ return m.kind==='load'; }));
-      h+='<div class="card" style="padding:12px 14px;margin-top:10px"><div class="kv" style="margin:0">'+
-        '<div><span>الوزن</span><b>'+kgText(lo.kg)+' ('+tonsText(lo.kg)+')</b></div>'+
-        '<div><span>إجمالي المبلغ</span><b>'+money(lo.amount)+'</b></div>'+
-        '<div><span>المدفوع مع الحمولات</span><b>'+money(lo.paid)+'</b></div>'+
-        '<div><span>الباقي</span><b>'+money(lo.rest)+'</b></div>'+
-      '</div></div>';
-      h+='<div class="hint">الدفعات اللي مسجلها لوحدها من غير حمولة بتظهر في تقرير المجموعات والمديونيات بس.</div>';
-    }
+    var rt={kg:0,amount:0,paid:0,exp:0,rest:0};
+    rows.forEach(function(r){
+      rt.kg+=(r.kg||0); rt.amount+=(r.amount||0); rt.paid+=(r.paid||0);
+      rt.exp+=(r.exp||0); rt.rest+=(r.rest||0);
+    });
+    ['amount','paid','exp','rest'].forEach(function(k){ rt[k]=Math.round(rt[k]*100)/100; });
+    h+='<div class="card" style="padding:12px 14px;margin-top:10px"><div class="kv" style="margin:0">'+
+      '<div><span>الوزن</span><b>'+kgText(rt.kg)+' ('+tonsText(rt.kg)+')</b></div>'+
+      '<div><span>إجمالي المبلغ</span><b>'+money(rt.amount)+'</b></div>'+
+      '<div><span>المدفوع</span><b>'+money(rt.paid)+'</b></div>'+
+      (rt.exp>0? '<div><span>مصروفات</span><b>'+money(rt.exp)+'</b></div>':'')+
+      '<div><span>الباقي</span><b>'+money(rt.rest)+'</b></div>'+
+    '</div></div>';
+    h+='<div class="hint">المدفوع هنا من حركات النقدية المسجلة على كل جهة في الفترة دي.</div>';
   }
   h+='<div class="repfoot"><button class="btn ghost" data-act="share-report">شير التقرير</button>'+
      '<button class="btn ghost" data-act="print">طباعة</button></div>';
