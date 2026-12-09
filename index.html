@@ -422,7 +422,7 @@ function assocStats(sid, range){
   t.buy=Math.round(t.buy*100)/100; t.profit=Math.round(t.profit*100)/100;
   if(isBuySide(sid)) t.amount=t.buy;
   t.personCash = Math.round(DB.moves.filter(function(m){
-    return m.kind==='cash' && !m.groupId && (m.supply||'')===sid && (!range || inRangeR(m,range));
+    return m.kind==='cash' && !m.groupId && m.dir!=='out' && (m.supply||'')===sid && (!range || inRangeR(m,range));
   }).reduce(function(a,b){ return a+(b.amount||0); },0)*100)/100;
   t.assocExp = Math.round(DB.moves.filter(function(m){
     return m.kind==='cexp' && !m.groupId && (m.supply||'')===sid && (!range || inRangeR(m,range));
@@ -702,19 +702,23 @@ function viewAssoc(sid){
     '<div class="restline" style="margin-top:12px"><span>الباقي على الجهة</span><b class="rest'+(t.rest<0?' neg':'')+'">'+money(t.rest)+'</b></div>'+
   '</div>'+
   (function(){
-    var gids={}, sum=0;
+    var gids={}, order=[];
     DB.moves.forEach(function(m){
-      if(m.kind==='load' && (m.supply||'khairat')===sid && m.groupId && inRangeR(m,ARANGE)) gids[m.groupId]=1;
+      if(m.kind==='load' && (m.supply||'khairat')===sid && m.groupId && inRangeR(m,ARANGE) && !gids[m.groupId]){
+        gids[m.groupId]=1; order.push(m.groupId);
+      }
     });
-    DB.moves.forEach(function(m){
-      if(m.kind==='cexp' && m.groupId && gids[m.groupId] && inRangeR(m,ARANGE)) sum+=(m.amount||0);
-    });
-    sum=Math.round(sum*100)/100;
-    if(!sum) return '';
-    return '<div class="card" style="padding:12px 14px;margin-top:10px;background:var(--crew-soft);border:1px solid rgba(107,63,160,.14)">'+
-      '<div style="font-size:14px;color:var(--ink);font-weight:600">مصروفات المجموعات على حركات الجهة دي: '+money(sum)+'</div>'+
-      '<div style="font-size:13px;color:var(--muted);margin-top:4px">بتتخصم من حساب المجموعة نفسها (كشف المجموعة)، مش من الباقي على الجمعية.</div>'+
-      '</div>';
+    if(!order.length) return '';
+    var rows=order.map(function(gid){
+      var g=groupById(gid); if(!g) return '';
+      var due=Math.round(crewDue(gid)*100)/100, paid=crewCash(gid), exp=crewExpTotal(gid);
+      var rest=Math.round((due-paid-exp)*100)/100;
+      return '<div class="rrow"><span class="rh"><b>'+esc(g.name)+'</b><span class="rr">'+money(rest)+'</span></span>'+
+        '<span class="rmeta">قيمة العمل '+money(due)+' · تسليم '+money(paid)+' · مصروفات '+money(exp)+'</span></div>';
+    }).join('');
+    return '<div class="sec"><h2>المجموعات على حركات الجهة دي</h2><span class="muted" style="font-size:13.5px">كل الفترة</span></div>'+
+      '<div class="card rlist" style="border-color:rgba(107,63,160,.2)">'+rows+'</div>'+
+      '<div class="hint" style="margin-top:6px">فلوس المجموعة (تسليم ومصروفات) بتتخصم من حساب المجموعة نفسها في كشف المجموعة، ومش بتغيّر الباقي على الجمعية. الباقي على الجمعية بيتحرك باستلام النقدية من الأشخاص اللي عليها.</div>';
   })()+
   '<div class="stats">'+
     '<div class="stat"><div class="k">حركات</div><div class="v">'+num(t.loads)+'</div></div>'+
@@ -729,7 +733,7 @@ function viewAssoc(sid){
   var cashRecs=DB.moves.filter(function(m){ return m.kind==='cash' && (m.supply||'')===sid && inRangeR(m,ARANGE); });
   cashRecs.forEach(function(m){ if(m.person && !pseen[m.person]){ pseen[m.person]=1; persons.push(m.person); } });
   if(persons.length){
-    html+='<div class="sec"><h2>النقدية</h2><span class="muted" style="font-size:13.5px">'+esc(arangeLabel())+'</span></div>';
+    html+='<div class="sec"><h2>النقدية — رصيد كل شخص</h2><span class="muted" style="font-size:13.5px">'+esc(arangeLabel())+'</span></div>';
     html+='<div class="card rlist">';
     persons.forEach(function(n){
       var due=0, paid=0, lines=[];
@@ -2019,7 +2023,7 @@ function wirePay(){
   pc.addEventListener('input',upd); pe.addEventListener('input',upd); upd();
 }
 /* ===== النقدية ===== */
-var CASHTAB='cash', CASHTARGET='person', CASHPREF='', CASHSID='';
+var CASHTAB='cash', CASHTARGET='person', CASHPREF='', CASHSID='', CASHDIR='in';
 function viewCash(sid){
   if(sid) CASHSID=sid;
   if(!CASHSID) CASHSID='khairat';
@@ -2065,10 +2069,15 @@ function viewCash(sid){
               (people.length
                 ? '<label class="f" for="cperson">الشخص</label><select class="inp" id="cperson">'+people.map(function(p){
                     return '<option value="'+esc(p.name)+'" data-supply="'+esc(p.supply||'')+'">'+esc(p.name)+'</option>';
-                  }).join('')+'</select>'
+                  }).join('')+'</select>'+
+                  '<label class="f">الحركة</label>'+
+                  '<div class="chips">'+
+                    '<button type="button" class="chip'+(CASHDIR!=='out'?' on':'')+'" data-act="cash-dir" data-dir="in">استلام نقدية</button>'+
+                    '<button type="button" class="chip'+(CASHDIR==='out'?' on':'')+'" data-act="cash-dir" data-dir="out">تسليم نقدية</button>'+
+                  '</div>'
                 : '<div class="hint">مفيش أشخاص على الجهة دي. غيّر الجهة، أو سجّل حركة الأول.</div>'))) +
       '<div id="cbal"></div>'+
-      '<label class="f" for="camt">'+(CASHTARGET==='crew'?'تسليم نقدية':'استلام نقدية')+' <em>(ج.م)</em></label>'+
+      '<label class="f" for="camt">'+((CASHTARGET==='person'&&CASHDIR==='out')||CASHTARGET==='crew'?'تسليم نقدية':'استلام نقدية')+' <em>(ج.م)</em></label>'+
       '<input class="inp" id="camt" inputmode="decimal" placeholder="0">'+
       '<label class="f" for="cnote">ملاحظة <em>(اختياري)</em></label>'+
       '<input class="inp" id="cnote" placeholder="مثلاً: دفعة تحت الحساب">'+
@@ -2106,7 +2115,9 @@ function viewCash(sid){
   } else {
     h+='<div class="card rlist">'+pays.map(function(m){
       var sp=assocOf(m.supply||''), gm=m.groupId?groupById(m.groupId):null;
-      var who=gm? ('تسليم · '+gm.name) : (m.person? ('استلام · '+m.person) : 'استلام · '+(sp?sp.label:''));
+      var out=(m.dir==='out')||(!!gm && m.dir!=='in');
+      var who=gm? ('تسليم لمجموعة '+gm.name)
+        : (m.person? ((out?'تسليم إلى ':'استلام من ')+m.person) : ((out?'تسليم إلى ':'استلام من ')+(sp?sp.label:'')));
       return '<div class="rrow"><span class="rh"><b>'+esc(who)+'</b><span class="rr">'+money(m.amount)+'</span></span>'+
         '<span class="rmeta">'+isoToDisp(m.date)+(gm?'':' · '+(sp?esc(sp.label):''))+(m.note?' · '+esc(m.note):'')+' · حركة '+num(m.no||0)+'</span></div>';
     }).join('')+'</div>';
@@ -2126,7 +2137,7 @@ function viewCash(sid){
     h+='<div class="restline"><span>إجمالي المصروفات</span><b>'+money(totalE)+'</b></div>';
   }
   setBar(CASHTAB==='cash'
-    ? '<button class="btn primary" data-act="save-cash">'+(CASHTARGET==='crew'?'حفظ تسليم النقدية':'حفظ استلام النقدية')+'</button>'
+    ? '<button class="btn primary" data-act="save-cash">'+((CASHTARGET==='person'&&CASHDIR==='out')||CASHTARGET==='crew'?'حفظ تسليم النقدية':'حفظ استلام النقدية')+'</button>'
     : '<button class="btn primary" data-act="save-exp">حفظ المصروف</button>');
   return h;
 }
@@ -2145,7 +2156,7 @@ function saveExp(){
     note:(document.getElementById('enote').value||'').trim(), createdAt:Date.now()});
   save(); go('#/cash/'+(gid? sup : sup)); render(); toast('تم تسجيل المصروف');
 }
-function cashBalBox(rows, after){
+function cashBalBox(rows, after, afterLbl){
   var h='<div class="card" style="padding:10px 12px;margin:12px 0 0;background:#fff;border:1px solid var(--line)">';
   rows.forEach(function(r){
     h+='<div style="display:flex;justify-content:space-between;gap:8px;font-size:14.5px;padding:3px 0">'+
@@ -2154,7 +2165,7 @@ function cashBalBox(rows, after){
   });
   if(after!=null){
     h+='<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:7px 0 2px;margin-top:4px;border-top:1px dashed var(--line)">'+
-      '<span style="font-weight:700">الباقي بعد العملية</span>'+
+      '<span style="font-weight:700">'+(afterLbl||'الباقي بعد العملية')+'</span>'+
       '<b style="font-size:17px;color:'+(after<0?'var(--red)':'var(--owed)')+'">'+money(after)+'</b></div>';
   }
   h+='</div>';
@@ -2203,13 +2214,22 @@ function wireCash(){
     if(!ps){ box.innerHTML=''; return; }
     function upd(){
       var name=ps.value||'';
-      var t=personStats(name);
       var amt=parseNum(am?am.value:0);
+      if(isBuySide(CASHSID)){
+        var o=ownerStats(name);
+        box.innerHTML=cashBalBox([
+          ['قيمة أرضه', o.buy, ''],
+          ['اتدفع له', o.paid, 'var(--cash)'],
+          ['الباقي ليه', o.rest, o.rest<0?'var(--red)':'var(--owed)']
+        ], Math.round((o.rest-amt)*100)/100, CASHDIR==='out'?'الباقي بعد التسليم':'الباقي بعد الاستلام');
+        return;
+      }
+      var t=personStats(name);
       box.innerHTML=cashBalBox([
         ['المستحق عليه', t.due, ''],
         ['اتدفع له', t.paid, 'var(--cash)'],
         ['الباقي عليه', t.rest, t.rest<0?'var(--red)':'var(--owed)']
-      ], Math.round((t.rest-amt)*100)/100);
+      ], Math.round((t.rest-amt)*100)/100, CASHDIR==='out'?'الباقي بعد التسليم':'الباقي بعد الاستلام');
     }
     ps.addEventListener('change',upd);
     if(am) am.addEventListener('input',upd);
@@ -2252,8 +2272,10 @@ function saveCash(){
     save(); go('#/cash/'+sid); render(); toast('تم تسجيل استلام النقدية من الجمعية'); return;
   }
   DB.moves.push({id:uid(), no:nextNo(), kind:'cash', date:date, person:ps.value,
-    supply:sid, amount:Math.round(amt*100)/100, note:note, createdAt:Date.now()});
-  save(); go('#/cash/'+sid); render(); toast('تم تسجيل الدفعة');
+    supply:sid, dir:CASHDIR, amount:Math.round(amt*100)/100, note:note, createdAt:Date.now()});
+  var wasOut=(CASHDIR==='out');
+  CASHDIR='in';
+  save(); go('#/cash/'+sid); render(); toast(wasOut?'تم تسجيل تسليم النقدية':'تم تسجيل استلام النقدية');
 }
 
 /* ===== الرسم ===== */
@@ -2299,6 +2321,7 @@ document.addEventListener('click',function(ev){
     else if(act==='save-exp'){ saveExp(); }
     else if(act==='cash-tab'){ CASHTAB=el.getAttribute('data-tab')||'cash'; render(); }
     else if(act==='cash-target'){ CASHTARGET=el.getAttribute('data-target')||'person'; render(); }
+    else if(act==='cash-dir'){ CASHDIR=el.getAttribute('data-dir')||'in'; render(); }
     else if(act==='cash-for'){ CASHTARGET=el.getAttribute('data-target')||'crew'; CASHPREF=el.getAttribute('data-gid')||''; CASHTAB='cash'; go('#/cash/'+((el.getAttribute('data-sup')||''))); render(); }
     else if(act==='exp-for'){ CASHTAB='exp'; CASHPREF=el.getAttribute('data-gid')||''; go('#/cash/'+((el.getAttribute('data-sup')||''))); render(); }
     else if(act==='pick-exp'){
