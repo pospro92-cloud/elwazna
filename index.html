@@ -650,8 +650,11 @@ function viewHome(){
   '</div>';
   html+='<div class="sec"><h2>الجهات</h2><a href="#/reports">التقارير</a><a href="#/expenses" style="margin-right:12px">المصروفات</a><a href="#/cash" style="margin-right:12px">النقدية</a><a href="#/crews" style="margin-right:12px">المجموعات</a></div>';
   html+='<div class="glist">';
+  var visAssoc=0;
   SUPPLIES.forEach(function(sp){
     var t=assocStats(sp.id);
+    if(!t.loads && !t.amount && !t.cash && !t.exp && !t.rest) return;
+    visAssoc++;
     html+='<button class="assoc'+(isBuySide(sp.id)?' land':'')+'" data-act="open-assoc" data-id="'+sp.id+'">'+
       '<div class="ah"><b>'+sp.label+'</b><span class="chev">‹</span></div>'+
       '<div class="ameta">'+plural(t.loads,'حركة واحدة','حركتان','حركات','حركة')+' · '+tonsText(t.kg)+'</div>'+
@@ -660,6 +663,7 @@ function viewHome(){
         '<div><span>الباقي</span><b class="rest owedline'+(t.rest<0?' neg':'')+'">'+money(t.rest)+'</b></div>'+
       '</div></button>';
   });
+  if(!visAssoc) html+='<div class="card empty"><b>مفيش حركات لسه</b>سجّل أول حركة وهتلاقي الجهات هنا.</div>';
   html+='</div>';
   if(DB.groups.length){
     var ct=crewsTotals();
