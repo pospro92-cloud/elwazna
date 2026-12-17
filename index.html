@@ -360,6 +360,8 @@ function save(){
   var raw = JSON.stringify(DB);
   try{ if(storageOK){ localStorage.setItem(KEY, raw); } else { memStore = raw; } }
   catch(e){ storageOK=false; memStore=raw; toast('مش قادر أحفظ على الجهاز، البيانات في الذاكرة بس'); }
+  try{ if(window.__autoBackup) window.__autoBackup(raw); }catch(e){}
+  try{ if(window.__syncPush) window.__syncPush(); }catch(e){}
 }
 var DB = load();
 
@@ -777,6 +779,12 @@ function viewHome(){
   '</div>';
   if(!storageOK){
     html+='<div class="warnbox">المتصفح مش بيسمح بالحفظ هنا. لو فتحت الملف من متصفح الموبايل عادي هيحفظ كل حاجة.</div>';
+  }
+  var __lb=(DB.settings&&DB.settings.lastBackupAt)||0;
+  var __days=__lb?Math.floor((Date.now()-__lb)/86400000):999;
+  if(__days>=7 && !window.__autoBakOn){
+    html+='<button class="warnbox" data-act="go-backup" style="width:100%;text-align:right;border:1px solid #E8C9A0;background:#FFF6E5;color:#7A4B00">'+
+      (__lb?('آخر نسخة احتياطية من '+__days+' يوم — اضغط تحفظ نسخة'):'معملتش نسخة احتياطية لسه — اضغط تحفظ نسخة')+'</button>';
   }
   html+='<div class="legend">'+
     '<span><i style="background:var(--assoc)"></i>الجمعيات</span>'+
@@ -1545,6 +1553,11 @@ function viewBackup(){
     '<textarea id="pasteJson" placeholder="الصق نص النسخة الاحتياطية"></textarea>'+
     '<button class="btn ghost" data-act="import-text" style="margin-top:10px">استورد النص</button>'+
   '</div>';
+  h+='<div class="card" style="padding:16px;margin-top:14px" id="autoBakCard">'+
+    '<div style="font-weight:700;font-size:17px;margin-bottom:4px">نسخة تلقائية على الجهاز</div>'+
+    '<div class="hint" id="autoBakHint" style="margin:0 0 12px">بتتحفظ لوحدها مع كل حركة وعند قفل البرنامج. اختار مكان الملف مرة واحدة.</div>'+
+    '<button class="btn ghost" data-act="pick-autobak">اختار مكان النسخة التلقائية</button>'+
+  '</div>';
   h+='<div class="sec"><h2>مسح</h2></div>'+
      '<div class="card" style="padding:16px"><div class="hint" style="margin:0 0 12px">مسح كل المجموعات والحركات من الجهاز. اعمل نسخة احتياطية الأول.</div>'+
      '<button class="btn danger" data-act="wipe">امسح كل البيانات</button></div>';
@@ -1642,6 +1655,9 @@ function doExport(){
     a.download='elwazna-'+todayISO()+'.json';
     document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
+    if(!DB.settings) DB.settings={};
+    DB.settings.lastBackupAt=Date.now();
+    save();
     toast('تم تنزيل النسخة');
   }catch(e){ openCopy(text,'انسخ النسخة'); }
 }
@@ -2915,8 +2931,10 @@ document.addEventListener('click',function(ev){
     }
     else if(act==='open-backup'){ go('#/backup'); }
     else if(act==='export'){ doExport(); }
+    else if(act==='go-backup'){ location.hash='#/backup'; }
     else if(act==='copy-export'){ openCopy(exportJSON(),'نسخة البيانات'); }
     else if(act==='pick-import'){ document.getElementById('importFile').click(); }
+    else if(act==='pick-autobak'){ if(window.__pickAutoBackup) window.__pickAutoBackup(); }
     else if(act==='import-text'){ importData(document.getElementById('pasteJson').value); }
     else if(act==='wipe'){
       confirmSheet('مسح كل البيانات','هتتمسح كل المجموعات والحركات نهائي من الجهاز. متأكد؟','امسح',function(){
@@ -2950,6 +2968,139 @@ document.getElementById('sheet').addEventListener('click',function(ev){
 });
 window.addEventListener('hashchange',render);
 render();
+</script>
+<script>
+(function(){
+  var DBNAME='elwazna-fs', STORE='handles', KEYNAME='autoBackup';
+  var handle=null, timer=null;
+  function idb(){
+    return new Promise(function(res,rej){
+      var r=indexedDB.open(DBNAME,1);
+      r.onupgradeneeded=function(){ r.result.createObjectStore(STORE); };
+      r.onsuccess=function(){ res(r.result); };
+      r.onerror=function(){ rej(r.error); };
+    });
+  }
+  function getHandle(){
+    return idb().then(function(db){
+      return new Promise(function(res){
+        var t=db.transaction(STORE,'readonly').objectStore(STORE).get(KEYNAME);
+        t.onsuccess=function(){ res(t.result||null); };
+        t.onerror=function(){ res(null); };
+      });
+    }).catch(function(){ return null; });
+  }
+  function setHandle(h){
+    return idb().then(function(db){
+      return new Promise(function(res){
+        var t=db.transaction(STORE,'readwrite').objectStore(STORE).put(h,KEYNAME);
+        t.onsuccess=function(){ res(true); }; t.onerror=function(){ res(false); };
+      });
+    }).catch(function(){ return false; });
+  }
+  function hint(txt){ var el=document.getElementById('autoBakHint'); if(el) el.textContent=txt; }
+  function write(raw){
+    if(!handle) return Promise.resolve(false);
+    return handle.queryPermission({mode:'readwrite'}).then(function(p){
+      if(p!=='granted') return handle.requestPermission({mode:'readwrite'});
+      return p;
+    }).then(function(p){
+      if(p!=='granted') return false;
+      return handle.createWritable().then(function(w){
+        return w.write(new Blob([raw],{type:'application/json'})).then(function(){ return w.close(); });
+      }).then(function(){
+        hint('النسخة التلقائية شغالة: '+(handle.name||'ملف')+' — آخر حفظ '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}));
+        return true;
+      });
+    }).catch(function(){ return false; });
+  }
+  window.__autoBackup=function(raw){
+    if(!handle) return;
+    if(timer) clearTimeout(timer);
+    timer=setTimeout(function(){ write(raw); }, 800);
+  };
+  window.__pickAutoBackup=function(){
+    if(!window.showSaveFilePicker){ alert('المتصفح ده مش بيدعم الحفظ التلقائي. استخدم «نزّل ملف النسخة».'); return; }
+    window.showSaveFilePicker({
+      suggestedName:'elwazna-backup.json',
+      types:[{description:'JSON', accept:{'application/json':['.json']}}]
+    }).then(function(h){
+      handle=h;
+      return setHandle(h).then(function(){ return write(JSON.stringify(DB)); });
+    }).then(function(ok){ if(ok) hint('النسخة التلقائية شغالة: '+(handle.name||'ملف')); }).catch(function(){});
+  };
+  if(window.showSaveFilePicker){
+    getHandle().then(function(h){
+      if(!h) return;
+      handle=h;
+      h.queryPermission({mode:'readwrite'}).then(function(p){
+        if(p==='granted') hint('النسخة التلقائية شغالة: '+(h.name||'ملف'));
+        else hint('في ملف نسخة محدد، بس المتصفح محتاج إذن. دوس «اختار مكان النسخة التلقائية» مرة.');
+      });
+    });
+    document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState==='hidden' && handle) write(JSON.stringify(DB));
+    });
+    window.addEventListener('beforeunload', function(){ if(handle) write(JSON.stringify(DB)); });
+  } else {
+    var c=document.getElementById('autoBakCard'); if(c) c.style.display='none';
+  }
+  window.__autoBakOn=!!window.showSaveFilePicker;
+  if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(function(){}); }
+})();
+</script>
+<script>
+(function(){
+  var SYNC_URL='';
+  var DEVKEY='elwazna.dev';
+  var timer=null, busy=false;
+  function devKey(){
+    var k=null;
+    try{ k=localStorage.getItem(DEVKEY); }catch(e){}
+    if(!k || !/^[A-Za-z0-9]{20,64}$/.test(k)){
+      var a=new Uint8Array(16);
+      (window.crypto||window.msCrypto).getRandomValues(a);
+      k=Array.prototype.map.call(a,function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
+      try{ localStorage.setItem(DEVKEY,k); }catch(e){}
+    }
+    return k;
+  }
+  function isEmpty(){
+    try{ return !(DB && DB.moves && DB.moves.length) && !(DB && DB.groups && DB.groups.length); }catch(e){ return false; }
+  }
+  function push(){
+    if(!SYNC_URL || busy) return;
+    if(navigator.onLine===false) return;
+    busy=true;
+    var body=JSON.stringify(DB);
+    fetch(SYNC_URL+'/backup?k='+encodeURIComponent(devKey()),{
+      method:'PUT', headers:{'content-type':'application/json'}, body:body
+    }).then(function(r){ return r.ok; }).then(function(ok){
+      if(ok){ if(!DB.settings) DB.settings={}; DB.settings.cloudAt=Date.now(); }
+    }).catch(function(){}).then(function(){ busy=false; });
+  }
+  function pull(){
+    if(!SYNC_URL || !isEmpty()) return;
+    fetch(SYNC_URL+'/backup?k='+encodeURIComponent(devKey()),{cache:'no-store'}).then(function(r){
+      if(!r.ok) return null;
+      return r.json();
+    }).then(function(d){
+      if(!d || !d.moves) return;
+      DB={ groups:d.groups||[], moves:d.moves||[], settings:d.settings||{}, lists:d.lists||{}, counter:d.counter||0 };
+      save();
+      try{ render(); }catch(e){}
+      try{ toast('رجّعت نسختك من السحابة'); }catch(e){}
+    }).catch(function(){});
+  }
+  window.__syncPush=function(){ if(!SYNC_URL) return; if(timer) clearTimeout(timer); timer=setTimeout(push, 8000); };
+  window.__syncPull=pull;
+  window.__syncStatus=function(){ return { url:SYNC_URL, key:devKey(), at:(DB.settings&&DB.settings.cloudAt)||0 }; };
+  if(SYNC_URL){
+    window.addEventListener('online', push);
+    document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') push(); });
+    setTimeout(pull, 1200);
+  }
+})();
 </script>
 <script>
 if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
