@@ -1380,7 +1380,6 @@ function viewLoad(sid, presetGroup){
       '<div class="fgrid three">'+nameRow+'</div>'+
       '<div class="fgrid two">'+fld('driver','اسم السائق','driver','اسم السائق')+fld('car','رقم السيارة','car','4721 أ ب ج')+'</div>'+
       '<div class="hint">دوس على السهم ▾ جنب أي اسم تختار من المحفوظين، أو اكتب اسم جديد وهو هيتحفظ لوحده.</div>'+
-      '<button type="button" class="opt" id="ibrayaBtn" data-act="toggle-ibraya" style="margin-top:12px"><span class="tick">✓</span><span>السائق أخذ إكرامية</span></button>'+
       (isKh
         ? '<div class="fl"><label class="f" for="assocKg">الوزن الإجمالي للجمعية (كيلو)</label>'+
             '<div class="fx"><input class="inp" id="assocKg" inputmode="decimal" placeholder="0"></div></div>'+
@@ -1466,7 +1465,6 @@ function viewLoadOne(){
       '<div class="fgrid three">'+nameRow+'</div>'+
       '<div class="fgrid two">'+fld('driver','اسم السائق','driver','اسم السائق')+fld('car','رقم السيارة','car','4721 أ ب ج')+'</div>'+
       '<div class="hint">دوس على السهم ▾ جنب أي اسم تختار من المحفوظين، أو اكتب اسم جديد وهو هيتحفظ لوحده.</div>'+
-      '<button type="button" class="opt" id="ibrayaBtn" data-act="toggle-ibraya" style="margin-top:12px"><span class="tick">✓</span><span>السائق أخذ إكرامية</span></button>'+
       modeChips+
       weightBlock+
       workBlock+
@@ -1872,6 +1870,7 @@ function acctSave(){
   var pr = A && A.save ? A.save(u,p) : Promise.resolve({ok:false});
   pr.then(function(d){
     if(d&&d.ok){ closeSheet(); toast('تم تحديث بيانات الدخول'); }
+    else if(d&&d.error==='taken'){ msg.textContent='الاسم ده مستخدم خلاص، اختار اسم تاني'; }
     else { msg.textContent='مش قادر أحفظ، جرب تاني'; }
   }).catch(function(){ msg.textContent='مفيش نت'; });
 }
