@@ -1943,7 +1943,7 @@ function reportRows(kind){
 function reportText(kind){
   var rows=reportRows(kind), t=rangeTotals(), L=[];
   L.push('*'+REP_TITLES[kind]+'*');
-  L.push('الفترة: '+rangeLabel()+' · '+scopeLabel());
+  L.push('الفترة: '+rangeLabel());
   L.push('');
   if(!rows.length){ L.push(kind==='debt'?'مفيش مديونيات.':'مفيش حركات في الفترة دي.'); }
   rows.forEach(function(r){
@@ -1991,7 +1991,7 @@ function viewReports(){
       '<button class="chip'+((RANGE.from===monthFrom&&RANGE.to===today)?' on':'')+'" data-act="range-month">الشهر ده</button>'+
       '<button class="chip'+(!rangeActive()?' on':'')+'" data-act="range-all">الكل</button>'+
     '</div>'+
-    '<div class="hint" style="margin-bottom:0">الفترة: '+esc(rangeLabel())+' · '+esc(scopeLabel())+'</div>'+
+    '<div class="hint" style="margin-bottom:0">الفترة: '+esc(rangeLabel())+'</div>'+
   '</div>'+
   '<div class="card" style="padding:12px 14px"><div class="kv" style="margin:0;display:block">'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
@@ -2128,7 +2128,7 @@ function expensesByAssoc(list){
 function expensesText(){
   var rows=expenseRows(), tot=expensesTotal(rows), L=[];
   L.push('*تقرير المصروفات*');
-  L.push('الفترة: '+rangeLabel()+' · '+scopeLabel());
+  L.push('الفترة: '+rangeLabel());
   L.push('');
   if(!rows.length){ L.push('مفيش مصروفات في الفترة دي.'); }
   var lastDay=null;
