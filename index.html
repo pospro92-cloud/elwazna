@@ -1460,22 +1460,16 @@ function viewCrews(){
     h+='</div>';
   }
   h+='<div class="sec"><h2>إدارة</h2></div>'+
-     '<button class="grow" data-act="open-manage" style="width:100%"><span class="nm"><b>إدارة المجموعات</b><small>إضافة مجموعة، ريسها وعدد العمال، تعديل أو حذف</small></span><span class="chev">‹</span></button>';
+     '<button class="grow" data-act="open-manage" style="width:100%"><span class="nm"><b>إدارة المجموعات</b><small>إضافة مجموعة، تعديل أو حذف</small></span><span class="chev">‹</span></button>';
   setBar('');
   return h;
 }
 
 function viewManage(){
-  setTop({title:'مجموعات العمال', sub:'الريس وعدد العمال', back:true, noMenu:true});
+  setTop({title:'مجموعات العمال', sub:'إضافة وتعديل المجموعات', back:true, noMenu:true});
   var h='<div class="card" style="padding:16px">'+
     '<label class="f" style="margin-top:0" for="ng">مجموعة جديدة</label>'+
     '<input class="inp" id="ng" placeholder="اسم المجموعة أو رقم العربية">'+
-    '<div class="row2" style="margin-top:10px">'+
-      '<div><label class="f" for="ngBoss" style="margin-top:0">ريس المجموعة</label>'+
-        '<input class="inp" id="ngBoss" placeholder="اسم الريس"></div>'+
-      '<div><label class="f" for="ngWorkers" style="margin-top:0">عدد العمال</label>'+
-        '<input class="inp" id="ngWorkers" inputmode="numeric" placeholder="0"></div>'+
-    '</div>'+
     '<button class="btn primary" data-act="add-group" style="margin-top:12px">إضافة المجموعة</button>'+
     '<div class="hint">مثال: مجموعة الحاج سيد، عربية 4721.</div>'+
   '</div>';
@@ -1486,7 +1480,7 @@ function viewManage(){
     h+='<div class="glist">';
     DB.groups.forEach(function(g){
       var b=balanceOf(g.id);
-      var crewTxt=[g.boss?('الريس: '+g.boss):'', g.workers?('عمال: '+num(g.workers)):''].filter(Boolean).join(' · ');
+      var crewTxt='';
       h+='<div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:10px">'+
         '<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:17px">'+esc(g.name)+'</div>'+
         '<div class="muted" style="font-size:13px">'+(crewTxt?esc(crewTxt)+' · ':'')+'الباقي '+money(b)+'</div></div>'+
@@ -2032,13 +2026,7 @@ function viewReports(){
     '</div>'+
     '<div class="hint" style="margin-bottom:0">الفترة: '+esc(rangeLabel())+'</div>'+
   '</div>'+
-  '<div class="card" style="padding:12px 14px"><div class="kv" style="margin:0;display:block">'+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
-      '<a class="chip" href="#/expenses">تقرير المصروفات</a>'+
-      SUPPLIES.map(function(sp){ return '<a class="chip" href="#/s/'+sp.id+'">كشف '+esc(sp.label)+'</a>'; }).join('')+
-      '<a class="chip" href="#/owners">كشف أصحاب الأرض</a>'+
-    '</div>'+
-  '</div></div>'+
+  '</div>'+
   '<div class="stats">'+
     '<div class="stat"><div class="k">عدد الحركات</div><div class="v">'+num(t.count)+'</div></div>'+
     '<div class="stat"><div class="k">إجمالي المبلغ</div><div class="v">'+money(t.amount)+'</div></div>'+
@@ -2907,8 +2895,8 @@ document.addEventListener('click',function(ev){
     else if(act==='add-group'){
       var nm=document.getElementById('ng').value.trim();
       if(!nm){ toast('اكتب اسم المجموعة'); return; }
-      var boss=((document.getElementById('ngBoss')||{}).value||'').trim();
-      var workers=parseNum((document.getElementById('ngWorkers')||{}).value);
+      var boss='';
+      var workers=0;
       DB.groups.push({id:uid(), name:nm, boss:boss, workers:workers, createdAt:Date.now()});
       save(); render(); toast('تمت الإضافة');
     }
@@ -2917,10 +2905,6 @@ document.addEventListener('click',function(ev){
       openSheet('<h3>تعديل المجموعة</h3>'+
         '<label class="f">اسم المجموعة</label>'+
         '<input class="inp" id="renameInp" value="'+esc(g.name)+'">'+
-        '<label class="f">ريس المجموعة</label>'+
-        '<input class="inp" id="bossInp" value="'+esc(g.boss||'')+'" placeholder="اسم الريس">'+
-        '<label class="f">عدد العمال</label>'+
-        '<input class="inp" id="workersInp" inputmode="numeric" value="'+(g.workers||'')+'" placeholder="0">'+
         '<div style="display:flex;gap:10px;margin-top:14px">'+
         '<button class="btn primary" data-act="do-rename" data-id="'+id+'">حفظ</button>'+
         '<button class="btn ghost" data-act="close-sheet">إلغاء</button></div>');
@@ -2931,8 +2915,6 @@ document.addEventListener('click',function(ev){
       var val=document.getElementById('renameInp').value.trim();
       if(!val){ toast('اكتب الاسم'); return; }
       gi.name=val;
-      gi.boss=((document.getElementById('bossInp')||{}).value||'').trim();
-      gi.workers=parseNum((document.getElementById('workersInp')||{}).value);
       save(); closeSheet(); render(); toast('تم حفظ بيانات المجموعة');
     }
     else if(act==='delete-group'){
