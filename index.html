@@ -1871,7 +1871,9 @@ function acctSave(){
   pr.then(function(d){
     if(d&&d.ok){ closeSheet(); toast('تم تحديث بيانات الدخول'); }
     else if(d&&d.error==='taken'){ msg.textContent='الاسم ده مستخدم خلاص، اختار اسم تاني'; }
-    else { msg.textContent='مش قادر أحفظ، جرب تاني'; }
+    else if(d&&d.error==='auth'){ msg.textContent='الجلسة انتهت — اعمل خروج وادخل تاني'; }
+    else if(d&&d.error==='short'){ msg.textContent='الاسم أو كلمة المرور قصيرين'; }
+    else { msg.textContent='مش قادر أحفظ ('+((d&&d.error)||'مفيش رد')+')'; }
   }).catch(function(){ msg.textContent='مفيش نت'; });
 }
 function acctLogout(){
