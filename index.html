@@ -302,7 +302,19 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 </head>
-<body>
+<body><body>
+<div id="lockScreen" style="position:fixed;inset:0;z-index:99999;background:#f4f1ea;display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit;direction:rtl">
+  <div style="width:100%;max-width:380px;background:#fff;border-radius:18px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.08);text-align:center">
+    <div style="font-size:22px;font-weight:800;color:#1d6b4c;margin-bottom:6px">الوزنة</div>
+    <div id="lockMsg" style="font-size:14px;color:#666;margin-bottom:16px">ادخل كود التفعيل</div>
+    <div style="font-size:12px;color:#888;margin-bottom:4px">كود الجهاز</div>
+    <div id="devCode" style="font-size:20px;font-weight:800;letter-spacing:2px;direction:ltr;color:#1d6b4c;margin-bottom:16px">--------</div>
+    <input id="actInput" autocomplete="off" placeholder="XXXX-XXXX" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:18px;text-align:center;letter-spacing:2px;direction:ltr;margin-bottom:12px">
+    <button id="actBtn" style="width:100%;padding:14px;border:0;border-radius:12px;background:#1d6b4c;color:#fff;font-size:17px;font-weight:700">تفعيل</button>
+    <div id="actErr" style="color:#B3261E;font-size:13px;margin-top:10px;min-height:18px"></div>
+    <div id="actOk" style="color:#1d6b4c;font-size:13px;margin-top:6px;min-height:18px"></div>
+  </div>
+</div>
 <div class="app" id="app">
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
@@ -3052,6 +3064,7 @@ render();
 <script>
 (function(){
   var SYNC_URL='';
+  window.__SYNC_URL=SYNC_URL;
   var DEVKEY='elwazna.dev';
   var timer=null, busy=false;
   function devKey(){
@@ -3100,6 +3113,56 @@ render();
     document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') push(); });
     setTimeout(pull, 1200);
   }
+})();
+</script>
+<script>
+(function(){
+  var A='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  var IDK='elwazna.dev.id', ACK='elwazna.act';
+  function devId(){
+    var v=null; try{ v=localStorage.getItem(IDK); }catch(e){}
+    if(!v || !/^[A-Z0-9]{8}$/.test(v)){
+      var a=new Uint8Array(8); (window.crypto||window.msCrypto).getRandomValues(a);
+      v=Array.prototype.map.call(a,function(b){ return A[b % 32]; }).join('');
+      try{ localStorage.setItem(IDK,v); }catch(e){}
+    }
+    return v;
+  }
+  function norm(t){ return (t||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+  function unlock(){ var el=document.getElementById('lockScreen'); if(el) el.remove(); }
+  function curYear(){ return new Date().getFullYear(); }
+  function readAct(){ try{ return JSON.parse(localStorage.getItem(ACK)||'null'); }catch(e){ return null; } }
+  var dev=devId();
+  var devEl=document.getElementById('devCode');
+  if(devEl) devEl.textContent=dev.slice(0,4)+'-'+dev.slice(4);
+  var url=window.__SYNC_URL||'';
+  if(!url){ unlock(); return; }
+  var act=readAct();
+  if(act && act.y===curYear() && act.token){ unlock(); return; }
+  var y=curYear();
+  var btn=document.getElementById('actBtn'), inp=document.getElementById('actInput');
+  var err=document.getElementById('actErr'), okEl=document.getElementById('actOk');
+  document.getElementById('lockMsg').textContent='ادخل كود التفعيل لسنة '+y;
+  function tryAct(){
+    var v=norm(inp.value);
+    if(v.length<8){ err.textContent='الكود ناقص'; return; }
+    err.textContent=''; okEl.textContent='بيتحقق...';
+    fetch(url+'/activate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({k:dev,code:v})})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(d && d.ok && d.token){
+          try{ localStorage.setItem(ACK, JSON.stringify({y:d.year||y,token:d.token})); }catch(e){}
+          okEl.textContent='تم التفعيل';
+          setTimeout(unlock,400);
+        } else {
+          okEl.textContent='';
+          err.textContent = (d && d.error==='wrong code') ? 'الكود مش صح' : 'مش قادر أتحقق، اتأكد من النت وجرب تاني';
+        }
+      })
+      .catch(function(){ okEl.textContent=''; err.textContent='مفيش نت — جرب لما النت يرجع'; });
+  }
+  btn.addEventListener('click', tryAct);
+  inp.addEventListener('keydown', function(e){ if(e.key==='Enter') tryAct(); });
 })();
 </script>
 <script>
