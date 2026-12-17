@@ -306,6 +306,122 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 @font-face{font-family:'Cairo';font-style:normal;font-weight:200 900;font-display:swap;src:url('fonts/cairo-lat.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
 body,button,input,select,textarea{font-family:'Cairo',system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif !important}
 </style>
+<style id="oldskin">
+:root{--bg:#eef3e2;--card:#ffffff;--ink:#14213d;--muted:#5d6b7a;--line:#e0d3ae;
+ --green:#1f7a4a;--green-d:#125c34;--green-soft:#e9f4ea;--red:#a8261c;--red-soft:#fbe9e7;
+ --assoc:#1657b0;--assoc-soft:#e9f1fa;--land:#8a5a1e;--land-soft:#f8f0e4;
+ --crew:#5f2fa8;--crew-soft:#f1ebf9;--cash:#0b7f92;--cash-soft:#e6f4f6;
+ --exp:#b3640d;--exp-soft:#fbeee2;--owed:#8a3b00;--r:14px;
+ --shadow:0 4px 12px rgba(20,33,61,.10)}
+body{background:linear-gradient(180deg,#f7faf0 0%,#eef3e2 40%,#e4ecd4 100%)}
+.topbar{background:linear-gradient(180deg,#0c2f6b,#123f8c 60%,#0a2a5f);border-bottom:3px solid #e3bf5c;
+ box-shadow:0 3px 10px rgba(0,0,0,.25);padding-top:calc(12px + env(safe-area-inset-top))}
+.topbar.solid{border-bottom-color:#e3bf5c}
+.brand b{color:#fff;font-weight:800;font-size:21px}
+.brand span{color:#ffd66b;font-weight:700;opacity:.95}
+.iconbtn{background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.45);color:#fff;font-weight:800}
+.iconbtn:active{background:rgba(255,255,255,.3)}
+.card{border:2px solid #d8b978;box-shadow:0 4px 12px rgba(20,33,61,.10)}
+.totalcard{background:linear-gradient(160deg,#1f7a4a,#125c34);border:2px solid #e3bf5c;box-shadow:0 6px 16px rgba(18,92,52,.35)}
+.grow,.assoc,.stat,.rowcard,.switchrow,.opt{background:#fff;border:2px solid #d8b978;box-shadow:0 4px 10px rgba(20,33,61,.08)}
+.grow .nm b,.assoc .ah b{color:#14213d}
+.grow:active,.assoc:active{background:#fdfaf0}
+.assoc{border-right-width:7px}
+.sec h2{color:#0c2f6b;font-weight:800}
+.sec a{color:#1657b0;font-weight:800}
+.btn.primary{background:linear-gradient(180deg,#43b04a,#227a2b);border:1px solid #1a5f22;box-shadow:0 5px 12px rgba(34,122,43,.30),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn.ghost{background:#fff;border:2px solid #d8b978;color:#14213d}
+.btn.danger{background:linear-gradient(180deg,#e2453a,#a81f1a);color:#fff;border-color:#8d1a15}
+.inp,select,textarea{background:#fffdf5;border:1.5px solid #d8b978;box-shadow:inset 0 1px 2px rgba(0,0,0,.04)}
+.inp:focus,select:focus,textarea:focus{border-color:#1657b0;box-shadow:0 0 0 3px rgba(22,87,176,.16)}
+label.f{color:#14213d;font-weight:700}
+.bottombar{background:linear-gradient(180deg,#0c2f6b,#08204a);border-top:3px solid #e3bf5c;padding-top:12px;
+ box-shadow:0 -3px 12px rgba(0,0,0,.25)}
+.bottombar .btn.ghost{background:#123f8c;color:#fff;border-color:#e3bf5c}
+.tabs{background:#e8e0c8;border:1.5px solid #d8b978}
+.tabs button.on{background:#fff;border:1.5px solid #d8b978;color:#14213d}
+.chip{background:#fff;border:1.5px solid #d8b978}
+.chip.on{background:#e9f1fa;border-color:#1657b0;color:#0d3f86}
+.live{background:#eef7ee;border:2px solid #c9e0c6}
+.live.warn{background:#fbe9e7;border-color:#f0c7c0}
+.stat.hi{background:#eef7ee;border-color:#c9e0c6}
+.legend i{border-radius:4px}
+.sheet .panel{background:linear-gradient(180deg,#f7faf0,#eef3e2)}
+.daygroup{background:#f2ecd9;color:#5d6b7a}
+.mvnote,.rowsum,.rowcard{background:#fdfaf0}
+.mv .t1{color:#14213d}
+.menu{display:flex;flex-direction:column;gap:9px;margin:14px 0 4px}
+.mbtn{display:flex;align-items:center;gap:11px;width:100%;text-align:right;border:0;cursor:pointer;font:inherit;
+ border-radius:14px;padding:11px 13px;color:#fff;box-shadow:0 5px 12px rgba(20,33,61,.22),inset 0 1px 0 rgba(255,255,255,.35)}
+.mbtn .mi{width:40px;height:40px;flex:0 0 40px;border-radius:11px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center}
+.mbtn .mi svg{width:23px;height:23px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mbtn b{font-size:16px;font-weight:800}
+.mbtn small{display:block;font-size:11.5px;opacity:.9;margin-top:1px;font-weight:600}
+.mb1{background:linear-gradient(180deg,#2f7fe0,#1657b0)}
+.mb2{background:linear-gradient(180deg,#17a8bd,#0b7f92)}
+.mb3{background:linear-gradient(180deg,#43b04a,#227a2b)}
+.mb4{background:linear-gradient(180deg,#8b53d6,#5f2fa8)}
+.mb5{background:linear-gradient(180deg,#e08a1e,#b3640d)}
+.mb6{background:linear-gradient(180deg,#3f7f5f,#265a41)}
+#lockScreen{background:linear-gradient(180deg,#f7faf0,#e8eed8) !important}
+#lockScreen>div{background:#fff !important;border:2px solid #d8b978 !important;border-radius:18px !important;
+ box-shadow:0 10px 26px rgba(20,33,61,.18) !important}
+#lockScreen input{border:2px solid #d8b978 !important;background:#fffdf5 !important;border-radius:12px !important;color:#14213d !important}
+#lockScreen button{background:linear-gradient(180deg,#43b04a,#227a2b) !important;border-radius:13px !important;
+ box-shadow:0 6px 14px rgba(34,122,43,.3),inset 0 1px 0 rgba(255,255,255,.35) !important}
+#devCode{background:#eef7ee !important;border:2px dashed #a9cfae !important;border-radius:12px !important;padding:8px 0 !important;display:block}
+.mbx{background:#fff !important;color:#0c2f6b !important;border:2px solid #d8b978 !important;box-shadow:0 3px 8px rgba(20,33,61,.08) !important}
+.mbx .mi{background:#fbe9e7 !important}
+.mbx .mi svg{stroke:#a8261c !important}
+.mbx b{color:#a8261c !important}
+.mbx small{color:#5d6b7a !important;opacity:1 !important}
+
+/* ===== inner screens polish ===== */
+.sec{margin:22px 4px 12px;align-items:center}
+.sec h2{font-size:18px;color:#0c2f6b;display:flex;align-items:center;gap:8px;font-weight:800}
+.sec h2:before{content:'';width:6px;height:19px;border-radius:3px;background:linear-gradient(180deg,#e3bf5c,#b8891f);flex:0 0 6px}
+.sec a{color:#1657b0;background:#fff;border:1.5px solid #d8b978;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
+.stat{background:#fff;border:2px solid #d8b978;border-radius:15px;box-shadow:0 3px 9px rgba(20,33,61,.07)}
+.stat .k{color:#5d6b7a;font-weight:700;font-size:12.5px}
+.stat .v{color:#0c2f6b;font-weight:800;font-size:20px}
+.stat.hi{background:linear-gradient(160deg,#eef7ee,#e0efe1);border-color:#9cc7a3}
+.stat.hi .v{color:#125c34}
+.tabs{background:linear-gradient(180deg,#0c2f6b,#0a2a5f);border:2px solid #e3bf5c;border-radius:14px;padding:5px;gap:5px}
+.tabs button{color:#ffe3a0;font-weight:700;border-radius:10px}
+.tabs button.on{background:linear-gradient(180deg,#fffdf5,#fdf3dd);color:#0c2f6b;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.mv{border-bottom:1px dashed #e6d9b6}
+.mv .t1{color:#0c2f6b;font-weight:800}
+.mv .t2{color:#5d6b7a}
+.daygroup{background:linear-gradient(180deg,#0c2f6b,#123f8c);color:#ffe3a0;font-weight:700;border-radius:10px;margin:10px 0 4px;padding:8px 14px}
+.rowsum1{background:linear-gradient(160deg,#1f7a4a,#125c34);color:#fff;border:2px solid #e3bf5c;border-radius:13px;font-size:19px;box-shadow:0 5px 12px rgba(18,92,52,.28)}
+.restline{background:#fffdf5;border:2px solid #e8dcb8;border-radius:13px;color:#5d6b7a}
+.restline b{color:#125c34;font-weight:800}
+.settle{background:linear-gradient(180deg,#ffffff,#fffdf7)}
+.settle .settleh{color:#0c2f6b;font-weight:800;font-size:14px}
+.kv div{padding:7px 0;border-bottom:1px dashed #eee2c4}
+.kv div:last-child{border-bottom:0}
+.kv span{color:#5d6b7a;font-weight:600}
+.kv b{color:#0c2f6b;font-weight:800;direction:ltr;text-align:left}
+.switchrow{background:#fff;border:2px solid #d8b978;border-radius:14px}
+.switchrow .swt{color:#0c2f6b;font-weight:800}
+.opt{background:#fff;border:2px solid #d8b978;border-radius:14px;color:#0c2f6b;font-weight:700}
+.chip{background:#fff;border:2px solid #d8b978;color:#0c2f6b;font-weight:700;min-height:42px;padding:8px 16px}
+.chip.on{background:linear-gradient(180deg,#123f8c,#0c2f6b);border-color:#e3bf5c;color:#ffe3a0;box-shadow:0 3px 8px rgba(12,47,107,.25)}
+.hint{color:#6b7a86}
+.warnbox{background:#fff6e5;border:2px solid #f0dcb4;color:#7a4b00;font-weight:700;border-radius:13px}
+.empty{color:#5d6b7a}
+.empty b{color:#0c2f6b}
+.sheet .panel{border-top:3px solid #e3bf5c;border-radius:20px 20px 0 0}
+.sheet .panel h3{color:#0c2f6b}
+label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
+.inp,select,textarea{border-radius:13px;border:2px solid #e0c98d;background:#fffdf7}
+.inp::placeholder{color:#9aa7b1}
+.btn{border-radius:14px;font-weight:800}
+.btn.primary{background:linear-gradient(180deg,#2f8f52,#1a6b3c);border:1px solid #14572f}
+.btn.ghost{background:#fff;border:2px solid #d8b978;color:#0c2f6b}
+.btn.danger{background:linear-gradient(180deg,#e2453a,#a81f1a);color:#fff;border:1px solid #8d1a15}
+
+</style>
 </head>
 <body><body>
 <div id="splash" style="position:fixed;inset:0;z-index:99998;background:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .45s ease">
@@ -314,13 +430,28 @@ body,button,input,select,textarea{font-family:'Cairo',system-ui,-apple-system,"S
 <div id="lockScreen" style="position:fixed;inset:0;z-index:99999;background:#f4f1ea;display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit;direction:rtl">
   <div style="width:100%;max-width:380px;background:#fff;border-radius:18px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.08);text-align:center">
     <div style="font-size:22px;font-weight:800;color:#1d6b4c;margin-bottom:6px">الوزنة</div>
-    <div id="lockMsg" style="font-size:14px;color:#666;margin-bottom:16px">ادخل كود التفعيل</div>
-    <div style="font-size:12px;color:#888;margin-bottom:4px">كود الجهاز</div>
-    <div id="devCode" style="font-size:20px;font-weight:800;letter-spacing:2px;direction:ltr;color:#1d6b4c;margin-bottom:16px">--------</div>
-    <input id="actInput" autocomplete="off" placeholder="XXXX-XXXX" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:18px;text-align:center;letter-spacing:2px;direction:ltr;margin-bottom:12px">
-    <button id="actBtn" style="width:100%;padding:14px;border:0;border-radius:12px;background:#1d6b4c;color:#fff;font-size:17px;font-weight:700">تفعيل</button>
-    <div id="actErr" style="color:#B3261E;font-size:13px;margin-top:10px;min-height:18px"></div>
-    <div id="actOk" style="color:#1d6b4c;font-size:13px;margin-top:6px;min-height:18px"></div>
+
+    <div id="panelAct">
+      <div id="lockMsg" style="font-size:14px;color:#666;margin-bottom:16px">ادخل كود التفعيل</div>
+      <div style="font-size:12px;color:#888;margin-bottom:4px">كود الجهاز</div>
+      <div id="devCode" style="font-size:20px;font-weight:800;letter-spacing:2px;direction:ltr;color:#1d6b4c;margin-bottom:16px">--------</div>
+      <input id="actInput" autocomplete="off" placeholder="XXXX-XXXX" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:18px;text-align:center;letter-spacing:2px;direction:ltr;margin-bottom:12px">
+      <button id="actBtn" style="width:100%;padding:14px;border:0;border-radius:12px;background:#1d6b4c;color:#fff;font-size:17px;font-weight:700">تفعيل</button>
+      <div id="actErr" style="color:#B3261E;font-size:13px;margin-top:10px;min-height:18px"></div>
+      <div id="actOk" style="color:#1d6b4c;font-size:13px;margin-top:6px;min-height:18px"></div>
+    </div>
+
+    <div id="panelLogin" hidden>
+      <div style="font-size:14px;color:#666;margin-bottom:16px">ادخل باسم المستخدم وكلمة المرور</div>
+      <div style="font-size:12px;color:#888;margin-bottom:4px;text-align:right">اسم المستخدم</div>
+      <input id="uname" autocomplete="username" placeholder="اسم المستخدم" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:17px;margin-bottom:12px;text-align:right">
+      <div style="font-size:12px;color:#888;margin-bottom:4px;text-align:right">كلمة المرور</div>
+      <input id="upass" type="password" autocomplete="current-password" placeholder="كلمة المرور" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:17px;margin-bottom:12px;text-align:right">
+      <button id="loginBtn" style="width:100%;padding:14px;border:0;border-radius:12px;background:#1d6b4c;color:#fff;font-size:17px;font-weight:700">دخول</button>
+      <div id="loginErr" style="color:#B3261E;font-size:13px;margin-top:10px;min-height:18px"></div>
+      <div id="loginOk" style="color:#1d6b4c;font-size:13px;margin-top:6px;min-height:18px"></div>
+    </div>
+
   </div>
 </div>
 <div class="app" id="app">
@@ -789,7 +920,6 @@ function setTop(opts){
 /* ===== الشاشة الرئيسية ===== */
 function viewHome(){
   setTop({title:'الوزنة', flat:false, noMenu:false});
-  var moves=DB.moves.length;
   var __np=netProfit(), profit=__np.net, owedAssoc=0, owedOwners=0;
   SUPPLIES.forEach(function(sp){
     var t=assocStats(sp.id);
@@ -807,57 +937,22 @@ function viewHome(){
   var __lb=(DB.settings&&DB.settings.lastBackupAt)||0;
   var __days=__lb?Math.floor((Date.now()-__lb)/86400000):999;
   if(__days>=7 && !window.__autoBakOn){
-    html+='<button class="warnbox" data-act="go-backup" style="width:100%;text-align:right;border:1px solid #E8C9A0;background:#FFF6E5;color:#7A4B00">'+
+    html+='<button class="warnbox" data-act="go-backup" style="width:100%;text-align:right;border:2px solid #E8C9A0;background:#FFF6E5;color:#7A4B00;margin-bottom:10px;border-radius:12px;font:inherit;font-size:14px;font-weight:700;padding:10px 12px">'+
       (__lb?('آخر نسخة احتياطية من '+__days+' يوم — اضغط تحفظ نسخة'):'معملتش نسخة احتياطية لسه — اضغط تحفظ نسخة')+'</button>';
   }
-  html+='<div class="legend">'+
-    '<span><i style="background:var(--assoc)"></i>الجمعيات</span>'+
-    '<span><i style="background:var(--land)"></i>أراضي الملاك</span>'+
-    '<span><i style="background:var(--crew)"></i>المجموعات</span>'+
-    '<span><i style="background:var(--cash)"></i>النقدية</span>'+
-    '<span><i style="background:var(--exp)"></i>المصروفات</span>'+
+  html+='<div class="menu">'+
+    '<a class="mbtn mb1" href="#/load" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span><b>تسجيل حركة</b><small>حمولة جديدة</small></span></a>'+
+    '<a class="mbtn mb2" href="#/cash" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg></span><span><b>النقدية</b><small>الوارد والصادر بالأسماء</small></span></a>'+
+    '<a class="mbtn mb3" href="#/reports" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><path d="M4 19V11M10 19V5M16 19v-6M22 19H2"/></svg></span><span><b>التقارير</b><small>المزارعين · الجمعيات · البطاقات · الربح</small></span></a>'+
+    '<a class="mbtn mb4" href="#/crews" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/></svg></span><span><b>المجموعات</b><small>كشف كل مجموعة والمتبقي لها</small></span></a>'+
+    '<a class="mbtn mb5" href="#/expenses" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span><b>المصروفات</b><small>مصروفات التشغيل</small></span></a>'+
+    '<a class="mbtn mb6" href="#/s/gam3eyat" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><path d="M4 21V8l8-4 8 4v13"/><path d="M9 21v-6h6v6"/></svg></span><span><b>الجهات</b><small>الجمعيات الزراعية</small></span></a>'+
+    '<button class="mbtn mbx" data-act="acct-logout"><span class="mi"><svg viewBox="0 0 24 24"><path d="M15 17l5-5-5-5"/><path d="M20 12H9"/><path d="M12 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6"/></svg></span><span><b>خروج</b><small>تسجيل الخروج من الحساب</small></span></button>'+
   '</div>';
-  html+='<div class="sec"><h2>الجهات</h2><a href="#/reports">التقارير</a><a href="#/expenses" style="margin-right:12px">المصروفات</a><a href="#/cash" style="margin-right:12px">النقدية</a><a href="#/crews" style="margin-right:12px">المجموعات</a></div>';
-  html+='<div class="glist">';
-  var visAssoc=0;
-  SUPPLIES.forEach(function(sp){
-    var t=assocStats(sp.id);
-    if(!t.loads && !t.amount && !t.cash && !t.exp && !t.rest) return;
-    visAssoc++;
-    html+='<button class="assoc'+(isBuySide(sp.id)?' land':'')+'" data-act="open-assoc" data-id="'+sp.id+'">'+
-      '<div class="ah"><b>'+sp.label+'</b><span class="chev">‹</span></div>'+
-      '<div class="ameta">'+plural(t.loads,'حركة واحدة','حركتان','حركات','حركة')+' · '+tonsText(t.kg)+'</div>'+
-      '<div class="agrid">'+
-        '<div><span>إجمالي المبلغ</span><b>'+money(t.amount)+'</b></div>'+
-        '<div><span>الباقي</span><b class="rest owedline'+(t.rest<0?' neg':'')+'">'+money(t.rest)+'</b></div>'+
-      '</div></button>';
-  });
-  if(!visAssoc) html+='<div class="card empty"><b>مفيش حركات لسه</b>سجّل أول حركة وهتلاقي الجهات هنا.</div>';
-  html+='</div>';
-  if(DB.groups.length){
-    var ct=crewsTotals();
-    html+='<div class="sec"><h2>المجموعات</h2><a href="#/crews">كل المجموعات</a><a href="#/manage" style="margin-right:12px">إدارة</a></div>';
-    html+='<div class="glist">';
-    DB.groups.slice(0,4).forEach(function(g){
-      var t=crewStats(g.id);
-      html+='<button class="assoc crew" data-act="open-group" data-id="'+g.id+'">'+
-        '<div class="ah"><b>'+esc(g.name)+'</b><span class="chev">‹</span></div>'+
-        '<div class="ameta">'+esc(crewMeta(g))+'</div>'+
-        '<div class="agrid">'+
-          '<div><span>قيمة العمل</span><b>'+money(t.due)+'</b></div>'+
-          '<div><span>الباقي ليها</span><b class="rest owedline'+(t.rest<0?' neg':'')+'">'+money(t.rest)+'</b></div>'+
-        '</div></button>';
-    });
-    html+='</div>';
-    html+='<div class="restline" style="margin-top:10px"><span>إجمالي الباقي للمجموعات</span><b>'+money(ct.rest)+'</b></div>';
-  }
-  setBar('<button class="btn primary" data-act="new-load-pick">سجّل حركة</button>'+
-    '<button class="btn ghost" data-act="new-cash">النقدية</button>');
+  setBar('');
   return html;
 }
 
-/* ===== شاشة الجهة ===== */
-var ARANGE={sid:'',from:'',to:''};
 function arangeLabel(){
   if(!ARANGE.from && !ARANGE.to) return 'كل الفترة';
   if(ARANGE.from && ARANGE.to) return 'من '+isoToDisp(ARANGE.from)+' لـ '+isoToDisp(ARANGE.to);
@@ -1503,6 +1598,8 @@ function viewManage(){
      '<button class="grow" data-act="open-reports" style="width:100%;margin-bottom:10px"><span class="nm"><b>تقارير الفترة</b><small>حسب الجهة والمزارع والعربيات والمجموعات والمديونيات</small></span><span class="chev">‹</span></button>';
   h+='<div class="sec"><h2>النسخة الاحتياطية</h2></div>'+
      '<button class="grow" data-act="open-backup" style="width:100%"><span class="nm"><b>تصدير واستيراد</b><small>احفظ بياناتك في ملف، أو رجّعها تاني</small></span><span class="chev">‹</span></button>';
+  h+='<div class="sec"><h2>الحساب</h2></div>'+
+     '<button class="grow" data-act="acct-sheet" style="width:100%;margin-bottom:10px"><span class="nm"><b>اسم المستخدم وكلمة المرور</b><small>تغيير بيانات الدخول</small></span><span class="chev">‹</span></button>';
   h+='<div class="sec"><h2>منطقة الخطر</h2></div>'+
      '<div class="card" style="padding:14px 16px;border:1px solid rgba(165,52,31,.25);background:#FFF9F7">'+
        '<div style="font-weight:700;font-size:16.5px;color:var(--red)">تصفير البيانات</div>'+
@@ -1754,6 +1851,37 @@ function statementText(gid){
   L.push('*الباقي: '+money(t.remaining)+'*');
   return L.join('\n');
 }
+function acctSheet(){
+  var A=window.__acct||{};
+  openSheet('<h3>الحساب</h3><p>غيّر اسم المستخدم أو كلمة المرور. بتتحدّث على السيرفر على طول.</p>'+
+    '<label class="f" for="acu">اسم المستخدم</label><input class="inp" id="acu" value="'+esc(A.user?A.user():'')+'">'+
+    '<label class="f" for="acp">كلمة المرور الجديدة</label><input class="inp" id="acp" type="password" placeholder="اكتب كلمة مرور جديدة">'+
+    '<div class="hint" id="acmsg" style="min-height:18px"></div>'+
+    '<button class="btn primary" data-act="acct-save" style="margin-top:8px">حفظ</button>'+
+    '<button class="btn ghost" data-act="close-sheet" style="margin-top:10px">إلغاء</button>'+
+    '<button class="btn danger" data-act="acct-logout" style="margin-top:10px">خروج من الحساب</button>');
+}
+function acctSave(){
+  var u=(document.getElementById('acu').value||'').trim().toLowerCase();
+  var p=document.getElementById('acp').value||'';
+  var msg=document.getElementById('acmsg');
+  if(u.length<3){ msg.textContent='اسم المستخدم قصير'; return; }
+  if(p.length<4){ msg.textContent='كلمة المرور قصيرة'; return; }
+  msg.textContent='بيتحفظ...';
+  var A=window.__acct;
+  var pr = A && A.save ? A.save(u,p) : Promise.resolve({ok:false});
+  pr.then(function(d){
+    if(d&&d.ok){ closeSheet(); toast('تم تحديث بيانات الدخول'); }
+    else { msg.textContent='مش قادر أحفظ، جرب تاني'; }
+  }).catch(function(){ msg.textContent='مفيش نت'; });
+}
+function acctLogout(){
+  confirmSheet('خروج من الحساب','هترجع لشاشة الدخول. بيانات المجموعات والحركات بتفضل على الجهاز زي ما هي.','اخرج',function(){
+    try{ localStorage.removeItem('elwazna.ses'); }catch(e){}
+    closeSheet();
+    setTimeout(function(){ location.reload(); },150);
+  }, true);
+}
 function openCopy(text, title){
   openSheet('<h3>'+esc(title||'نص الكشف')+'</h3><p>جاهز للنسخ أو الإرسال على واتساب.</p>'+
     '<textarea class="copybox" id="copyText" readonly>'+esc(text)+'</textarea>'+
@@ -1786,6 +1914,7 @@ function shareStatement(gid){
 
 /* ===== التقارير ===== */
 var RANGE={from:'',to:''};
+var ARANGE={sid:'',from:'',to:''};
 var ASSOC='';
 var REP_KIND='group';
 var REP_KINDS=[['farmer','المزارعين'],['assoc','الجمعيات'],['card','البطاقات'],['profit','الربح'],['truck','العربيات'],['group','المجموعات'],['debt','المديونيات']];
@@ -2938,6 +3067,9 @@ document.addEventListener('click',function(ev){
     else if(act==='open-backup'){ go('#/backup'); }
     else if(act==='export'){ doExport(); }
     else if(act==='go-backup'){ location.hash='#/backup'; }
+    else if(act==='acct-sheet'){ acctSheet(); }
+    else if(act==='acct-save'){ acctSave(); }
+    else if(act==='acct-logout'){ acctLogout(); }
     else if(act==='copy-export'){ openCopy(exportJSON(),'نسخة البيانات'); }
     else if(act==='pick-import'){ document.getElementById('importFile').click(); }
     else if(act==='pick-autobak'){ if(window.__pickAutoBackup) window.__pickAutoBackup(); }
@@ -3130,13 +3262,23 @@ render();
   var devEl=document.getElementById('devCode');
   if(devEl) devEl.textContent=dev.slice(0,4)+'-'+dev.slice(4);
   var url=window.__SYNC_URL||'';
+  var SESK='elwazna.ses';
+  function readSes(){ try{ return JSON.parse(localStorage.getItem(SESK)||'null'); }catch(e){ return null; } }
+  function writeSes(o){ try{ localStorage.setItem(SESK, JSON.stringify(o)); }catch(e){} }
   if(!url){ unlock(); return; }
+  var ses=readSes();
+  if(ses && ses.token){ unlock(); return; }
   var act=readAct();
-  if(act && act.y===curYear() && act.token){ unlock(); return; }
-  var y=curYear();
+  var panelAct=document.getElementById('panelAct'), panelLogin=document.getElementById('panelLogin');
+  function showLogin(){
+    panelAct.hidden=true; panelLogin.hidden=false;
+    var u=document.getElementById('uname');
+    if(u && !u.value && ses && ses.u) u.value=ses.u;
+  }
+  if(act){ showLogin(); }
   var btn=document.getElementById('actBtn'), inp=document.getElementById('actInput');
   var err=document.getElementById('actErr'), okEl=document.getElementById('actOk');
-  document.getElementById('lockMsg').textContent='ادخل كود التفعيل لسنة '+y;
+  if(document.getElementById('lockMsg')) document.getElementById('lockMsg').textContent='أول مرة على الجهاز دا — ادخل كود التفعيل لسنة '+curYear();
   function tryAct(){
     var v=norm(inp.value);
     if(v.length<8){ err.textContent='الكود ناقص'; return; }
@@ -3145,9 +3287,9 @@ render();
       .then(function(r){ return r.json(); })
       .then(function(d){
         if(d && d.ok && d.token){
-          try{ localStorage.setItem(ACK, JSON.stringify({y:d.year||y,token:d.token})); }catch(e){}
-          okEl.textContent='تم التفعيل';
-          setTimeout(unlock,400);
+          try{ localStorage.setItem(ACK, JSON.stringify({y:d.year||curYear(),token:d.token})); }catch(e){}
+          okEl.textContent='تم تفعيل الجهاز';
+          setTimeout(function(){ okEl.textContent=''; showLogin(); var x=document.getElementById('uname'); if(x) x.focus(); },500);
         } else {
           okEl.textContent='';
           err.textContent = (d && d.error==='wrong code') ? 'الكود مش صح' : 'مش قادر أتحقق، اتأكد من النت وجرب تاني';
@@ -3157,6 +3299,41 @@ render();
   }
   btn.addEventListener('click', tryAct);
   inp.addEventListener('keydown', function(e){ if(e.key==='Enter') tryAct(); });
+
+  var lbtn=document.getElementById('loginBtn'), un=document.getElementById('uname'), up=document.getElementById('upass');
+  var lerr=document.getElementById('loginErr'), lok=document.getElementById('loginOk');
+  function tryLogin(){
+    var u=(un.value||'').trim().toLowerCase(), p=(up.value||'');
+    if(u.length<3){ lerr.textContent='اكتب اسم المستخدم'; return; }
+    if(p.length<4){ lerr.textContent='اكتب كلمة المرور'; return; }
+    lerr.textContent=''; lok.textContent='بيدخل...';
+    fetch(url+'/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({u:u,p:p})})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(d && d.ok && d.token){
+          writeSes({u:d.u||u, token:d.token});
+          lok.textContent='تم الدخول';
+          setTimeout(unlock,350);
+        } else {
+          lok.textContent='';
+          lerr.textContent = (d && d.error==='wrong') ? 'الاسم أو كلمة المرور مش صح' : 'مش قادر أدخل، اتأكد من النت وجرب تاني';
+        }
+      })
+      .catch(function(){ lok.textContent=''; lerr.textContent='مفيش نت — جرب لما النت يرجع'; });
+  }
+  lbtn.addEventListener('click', tryLogin);
+  up.addEventListener('keydown', function(e){ if(e.key==='Enter') tryLogin(); });
+  window.__acct={
+    token:function(){ var x=readSes(); return x?x.token:''; },
+    user:function(){ var x=readSes(); return x?x.u:''; },
+    save:function(u,p){
+      var x=readSes();
+      return fetch(url+'/setpass',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({token:x?x.token:'',u:u,p:p})})
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if(d&&d.ok){ writeSes({u:d.u||u, token:(x?x.token:'')}); } return d; });
+    }
+  };
 })();
 </script>
 <script>
