@@ -775,7 +775,9 @@ function setTop(opts){
   document.getElementById('brandSub').textContent=opts.sub==null?'حساب الحمل والفلوس':opts.sub;
   mb.hidden=!!opts.noMenu;
   bar.classList.toggle('solid', !opts.flat);
-  window.scrollTo(0,0);
+  var __r=location.hash||'#/', __t=opts.title||'';
+  if(__r!==window.__lastRoute || __t!==window.__lastTitle){ window.scrollTo(0,0); }
+  window.__lastRoute=__r; window.__lastTitle=__t;
 }
 
 /* ===== الشاشة الرئيسية ===== */
@@ -1307,7 +1309,7 @@ function uniWorkBlock(){
   var chips;
   if(WORK_ALL){
     chips='<div class="chips" id="workChips">'+
-      '<button type="button" class="chip on" data-act="work-all" data-work="__all">شامل (كسر + نظافة + شحن)</button>'+
+      '<button type="button" class="chip on" data-act="work-all" data-work="__all">شامل</button>'+
     '</div><div class="conv" id="workHint"></div>';
   } else {
     chips='<div class="chips" id="workChips">'+WORKS.map(function(w){
@@ -2776,7 +2778,7 @@ document.addEventListener('click',function(ev){
     var act=el.getAttribute('data-act'), id=el.getAttribute('data-id');
     if(act==='new-load'){ go('#/load/'+(el.getAttribute('data-id')||CUR_SID||'khairat')); }
     else if(act==='set-mode'){ UNI_MODE=el.getAttribute('data-mode'); render(); }
-    else if(act==='work-all'){ WORK_ALL=!WORK_ALL; if(WORK_ALL){ WORK_SEL=WORKS.slice(); } else { WORK_SEL=[]; } render(); }
+    else if(act==='work-all'){ WORK_ALL=!WORK_ALL; if(WORK_ALL){ WORK_SEL=WORKS.slice(); } else { WORK_SEL=[]; } var __sy=window.scrollY; render(); window.scrollTo(0,__sy); }
     else if(act==='new-load-pick'){ go('#/load'); }
     else if(act==='open-assoc'){ go('#/s/'+id); }
     else if(act==='open-assoc-load'){ closeSheet(); go('#/load/'+id); }
@@ -2866,7 +2868,7 @@ document.addEventListener('click',function(ev){
     else if(act==='pick-work'){
       el.classList.toggle('on');
       WORK_SEL=Array.prototype.slice.call(document.querySelectorAll('#workChips .chip.on')).map(function(b){ return b.getAttribute('data-work'); });
-      if(WORK_SEL.length===WORKS.length){ WORK_ALL=true; render(); return; }
+      if(WORK_SEL.length===WORKS.length){ WORK_ALL=true; var __sy2=window.scrollY; render(); window.scrollTo(0,__sy2); return; }
       updateLive();
     }
     else if(act==='toggle-agreed'){
