@@ -1253,13 +1253,16 @@ function viewGroup(id){
       if(m.date!==lastDay){ html+='<div class="daygroup">'+isoToDisp(m.date)+'</div>'; lastDay=m.date; }
       if(m.kind==='load'){
         html+='<div class="rrow"><span class="rh"><b>حمولة · '+esc(supplyById(m.supply).label)+'</b>'+
-          '<span class="rr">'+money(crewDueOf(m))+'</span></span>'+
+          '<span class="rr">'+money(crewDueOf(m))+'</span>'+
+          '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></span>'+
           '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(crewRateOf(m))+' · حركة '+num(m.no||0)+(m.owner?' · من '+esc(m.owner):'')+'</span></div>';
       } else if(m.kind==='pay' || m.kind==='cash'){
-        html+='<div class="rrow"><span class="rh"><b>تسليم نقدية</b><span class="rr">'+money(m.cash!=null?m.cash:(m.amount||0))+'</span></span>'+
+        html+='<div class="rrow"><span class="rh"><b>تسليم نقدية</b><span class="rr">'+money(m.cash!=null?m.cash:(m.amount||0))+'</span>'+
+          '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></span>'+
           '<span class="rmeta">حركة '+num(m.no||0)+(m.note?' · '+esc(m.note):'')+'</span></div>';
       } else {
-        html+='<div class="rrow"><span class="rh"><b>مصروف · '+esc(m.desc||'مصروف')+'</b><span class="rr">'+money(m.amount||0)+'</span></span>'+
+        html+='<div class="rrow"><span class="rh"><b>مصروف · '+esc(m.desc||'مصروف')+'</b><span class="rr">'+money(m.amount||0)+'</span>'+
+          '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></span>'+
           '<span class="rmeta">حركة '+num(m.no||0)+(m.note?' · '+esc(m.note):'')+'</span></div>';
       }
     });
@@ -2511,7 +2514,7 @@ function saveLoad(){
     DB.moves.push({
       id:uid(), no:nextNo(), loadId:loadId, groupId:gid, kind:'load', date:date,
       supply:sp.id, supplyLabel:sp.label,
-      person:person, extra:extra, driver:driver, car:car, ibraya:ibraya,
+      person:person, extra:extra, driver:driver, car:car,
       groupName:gg?gg.name:(o.gname||''),
       works:works, work:workLabel(works),
       kg:o.kg, pricePerTon:pt, agreed:o.agreed,
