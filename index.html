@@ -784,7 +784,7 @@ function setTop(opts){
 function viewHome(){
   setTop({title:'الوزنة', flat:false, noMenu:false});
   var moves=DB.moves.length;
-  var profit=netProfit().net, owedAssoc=0, owedOwners=0;
+  var __np=netProfit(), profit=__np.net, owedAssoc=0, owedOwners=0;
   SUPPLIES.forEach(function(sp){
     var t=assocStats(sp.id);
     if(isBuySide(sp.id)) owedOwners+=t.rest; else owedAssoc+=t.rest;
@@ -793,6 +793,7 @@ function viewHome(){
     '<div class="lbl">صافي الربح</div>'+
     '<div class="big" style="direction:ltr;text-align:right">'+money(profit)+'</div>'+
     '<div class="sub">الباقي عند الجمعيات: '+money(owedAssoc)+' · مستحق لأراضي الملاك: '+money(owedOwners)+'</div>'+
+    '<div class="sub" style="margin-top:6px;font-size:13px;opacity:.85">بيع '+money(__np.sell)+' − شراء '+money(__np.buy)+' − أجور المجموعات '+money(__np.crews)+' − مصروفات '+money(__np.exp)+'</div>'+
   '</div>';
   if(!storageOK){
     html+='<div class="warnbox">المتصفح مش بيسمح بالحفظ هنا. لو فتحت الملف من متصفح الموبايل عادي هيحفظ كل حاجة.</div>';
@@ -1852,7 +1853,7 @@ function netProfit(){
     if(m.kind!=='load') return;
     var tons=(m.kg||0)/1000;
     var sell=isBuySide(m.supply)?0:(m.total||0);
-    var buy=isBuySide(m.supply)?Math.round((m.pricePerTon||0)*tons*100)/100:0;
+    var buy=isBuySide(m.supply)?Math.round((m.pricePerTon||0)*tons*100)/100:Math.round((m.buyPrice||0)*tons*100)/100;
     var crew=m.groupId?crewDueOf(m):0;
     var exp=(m.exp||0);
     t.sell+=sell; t.buy+=buy; t.crews+=crew; t.exp+=exp;
@@ -1879,7 +1880,7 @@ function netProfit(){
   });
   ['sell','buy','crews','exp','crewExp'].forEach(function(k){ t[k]=Math.round(t[k]*100)/100; });
   /* صافي الربح = البيع − الشراء بس. الأجور والمصروفات بتاعة المجموعات بتتحسب في كشفها */
-  t.net=Math.round((t.sell-t.buy)*100)/100;
+  t.net=Math.round((t.sell-t.buy-t.crews-t.exp)*100)/100;
   t.per.sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')) || (b.no||0)-(a.no||0); });
   return t;
 }
