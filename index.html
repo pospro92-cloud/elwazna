@@ -1276,7 +1276,9 @@ var CEXP_DESCS=['أكل','شاي','مواصلات','أخرى'];
 function viewCexp(gid){
   var g=groupById(gid); if(!g){ go('#/'); return ''; }
   setTop({title:'مصروف المجموعة', sub:g.name, back:true, noMenu:true});
+  var cbal=balanceOf(gid);
   var h='<form id="cexpForm" novalidate><div class="card" style="padding:16px 16px 18px">'+
+    '<div class="live" style="margin:0 0 12px"><span class="t">الباقي على المجموعة</span><span class="v">'+money(cbal)+'</span></div>'+
     '<label class="f" style="margin-top:0" for="cd">التاريخ</label>'+
     '<input class="inp" id="cd" inputmode="numeric" value="'+isoToDisp(todayISO())+'">'+
     '<label class="f">الوصف</label>'+
@@ -1286,6 +1288,7 @@ function viewCexp(gid){
     '<input class="inp" id="cdesc" placeholder="وصف المصروف" value="أكل">'+
     '<label class="f" for="camt">المبلغ <em>(ج.م)</em></label>'+
     '<input class="inp" id="camt" inputmode="decimal" placeholder="0">'+
+    '<div class="live" id="cexpAfterBox" style="margin-top:14px"><span class="t">الباقي بعد المصروف</span><span class="v" id="cexpAfter">'+money(cbal)+'</span></div>'+
     '<label class="f" for="cnote">ملاحظة <em>(اختياري)</em></label>'+
     '<input class="inp" id="cnote" placeholder="تفاصيل إضافية">'+
   '</div></form>';
@@ -2573,6 +2576,17 @@ function wirePay(){
   }
   pc.addEventListener('input',upd); pe.addEventListener('input',upd); upd();
 }
+function wireCexp(){
+  var amt=document.getElementById('camt'), box=document.getElementById('cexpAfter'), wrap=document.getElementById('cexpAfterBox');
+  if(!amt||!box) return;
+  var bal=balanceOf(route().id);
+  function upd(){
+    var v=Math.round(parseNum(amt.value)*100)/100;
+    box.textContent=money(bal-v);
+    if(wrap) wrap.classList.toggle('warn', bal-v<0);
+  }
+  amt.addEventListener('input',upd); upd();
+}
 /* ===== النقدية ===== */
 var CASHTAB='cash', CASHTARGET='person', CASHPREF='', CASHSID='', CASHDIR='in';
 var CASHKIND='farmer';
@@ -2902,7 +2916,7 @@ function render(){
   else if(r.name==='manage') v.innerHTML=viewManage();
   else if(r.name==='reports'){ v.innerHTML=viewReports(); wireReports(); }
   else if(r.name==='expenses'){ v.innerHTML=viewExpenses(); wireReports(); }
-  else if(r.name==='cexp'){ v.innerHTML=viewCexp(r.id); }
+  else if(r.name==='cexp'){ v.innerHTML=viewCexp(r.id); wireCexp(); }
   else if(r.name==='cash'){ v.innerHTML=viewCash(r.sid); wireCash(); }
   else if(r.name==='owners'){ v.innerHTML=viewOwners(); }
   else if(r.name==='owner'){ v.innerHTML=viewOwner(r.id); }
