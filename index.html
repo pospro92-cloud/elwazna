@@ -303,6 +303,9 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 <link rel="icon" href="icon-192.png">
 </head>
 <body><body>
+<div id="splash" style="position:fixed;inset:0;z-index:99998;background:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .45s ease">
+  <img src="splash-logo.jpg" alt="الوزنة" style="width:74%;max-width:340px;height:auto">
+</div><body>
 <div id="lockScreen" style="position:fixed;inset:0;z-index:99999;background:#f4f1ea;display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit;direction:rtl">
   <div style="width:100%;max-width:380px;background:#fff;border-radius:18px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.08);text-align:center">
     <div style="font-size:22px;font-weight:800;color:#1d6b4c;margin-bottom:6px">الوزنة</div>
@@ -3163,6 +3166,19 @@ render();
   }
   btn.addEventListener('click', tryAct);
   inp.addEventListener('keydown', function(e){ if(e.key==='Enter') tryAct(); });
+})();
+</script>
+<script>
+(function(){
+  function hide(){
+    var el=document.getElementById('splash');
+    if(!el) return;
+    el.style.opacity='0';
+    setTimeout(function(){ if(el&&el.parentNode) el.parentNode.removeChild(el); }, 500);
+  }
+  if(document.readyState==='complete') setTimeout(hide, 900);
+  else window.addEventListener('load', function(){ setTimeout(hide, 900); });
+  setTimeout(hide, 3500);
 })();
 </script>
 <script>
