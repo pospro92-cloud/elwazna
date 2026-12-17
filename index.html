@@ -2705,6 +2705,7 @@ function viewCash(sid){
         '<button type="button" class="chip'+(CASHDIR!=='out'?' on':'')+'" data-act="cash-dir" data-dir="in">استلام نقدية</button>'+
         '<button type="button" class="chip'+(CASHDIR==='out'?' on':'')+'" data-act="cash-dir" data-dir="out">تسليم نقدية</button>'+
       '</div>'+
+      '<div id="cbal"></div>'+
       '<label class="f" for="camt">'+(CASHDIR==='out'?'تسليم نقدية':'استلام نقدية')+' <em>(ج.م)</em></label>'+
       '<input class="inp" id="camt" inputmode="decimal" placeholder="0">'+
       '<label class="f" for="cnote">ملاحظة <em>(اختياري)</em></label>'+
@@ -2955,7 +2956,7 @@ document.addEventListener('click',function(ev){
     else if(act==='new-cexp'){ go('#/cexp/'+id); }
     else if(act==='new-cash'){ go('#/cash/'+(id||'')); }
     else if(act==='save-cash'){ saveCashName(); }
-    else if(act==='cash-kind'){ CASHKIND=el.getAttribute('data-kind')||'farmer'; CASHDIR=(CASHKIND==='crew')?'out':'in'; render(); }
+    else if(act==='cash-kind'){ CASHKIND=el.getAttribute('data-kind')||'farmer'; CASHTARGET=(CASHKIND==='crew')?'crew':((CASHKIND==='assoc')?'assoc':'person'); CASHDIR=(CASHKIND==='crew')?'out':'in'; render(); }
     else if(act==='save-exp'){ saveExp(); }
     else if(act==='cash-tab'){ CASHTAB=el.getAttribute('data-tab')||'cash'; render(); }
     else if(act==='cash-target'){ CASHTARGET=el.getAttribute('data-target')||'person'; render(); }
