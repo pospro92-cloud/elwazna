@@ -2370,7 +2370,7 @@ function groupRangeTotals(gid, range){
   DB.moves.forEach(function(m){
     if(m.groupId!==gid) return;
     if(range && !inRangeR(m,range)) return;
-    if(m.kind==='load'){ t.loads++; t.kg+=(m.kg||0); t.due+=crewDueOf(m); t.cash+=(m.cash||0); t.exp+=(m.exp||0); }
+    if(m.kind==='load'){ t.loads++; t.kg+=(m.kg||0); t.due+=crewDueOf(m); }
     else if(m.kind==='pay'||m.kind==='cash'){ t.cash+=(m.cash!=null?m.cash:(m.amount||0)); }
     else if(m.kind==='cexp'){ t.exp+=(m.amount||0); }
   });
@@ -3387,8 +3387,9 @@ render();
   var panelAct=document.getElementById('panelAct'), panelLogin=document.getElementById('panelLogin');
   function showLogin(){
     panelAct.hidden=true; panelLogin.hidden=false;
-    var u=document.getElementById('uname');
-    if(u && !u.value && ses && ses.u) u.value=ses.u;
+    var u=document.getElementById('uname'), pw=document.getElementById('upass');
+    if(u && !u.value){ u.value = (ses && ses.u) ? ses.u : 'admin'; }
+    if(pw && !pw.value && !(ses && ses.token)){ pw.value='admin'; }
   }
   if(act){ showLogin(); }
   var btn=document.getElementById('actBtn'), inp=document.getElementById('actInput');
