@@ -480,6 +480,9 @@ function load(){
     d.moves  = Array.isArray(d.moves)?d.moves:[];
     d.settings = (d.settings && typeof d.settings==='object')? d.settings : {};
     d.lists = (d.lists && typeof d.lists==='object' && !Array.isArray(d.lists))? d.lists : {};
+    if(!d.del || typeof d.del!=='object') d.del={moves:{},groups:{}};
+    if(!d.del.moves) d.del.moves={};
+    if(!d.del.groups) d.del.groups={};
     var maxNo=0;
     d.moves.forEach(function(m){ if(typeof m.no==='number' && m.no>maxNo) maxNo=m.no; });
     var need=d.moves.filter(function(m){ return typeof m.no!=='number'; });
@@ -3080,6 +3083,9 @@ document.addEventListener('click',function(ev){
       if(!m) return;
       confirmSheet('حذف الحركة', m.kind==='pay' ? 'هتشيل الدفعة دي من الحساب.' : 'هتشيل الحمولة دي من الحساب.', 'احذف', function(){
         DB.moves=DB.moves.filter(function(x){return x.id!==id;});
+        if(!DB.del) DB.del={moves:{},groups:{}};
+        if(!DB.del.moves) DB.del.moves={};
+        DB.del.moves[id]=Date.now();
         save(); render(); toast('تم الحذف');
       }, true);
     }
@@ -3175,6 +3181,11 @@ document.addEventListener('click',function(ev){
       var n=movesOf(id).length;
       confirmSheet('حذف '+gg.name, n? 'هتتشال المجموعة و'+n+' حركة مسجلة عليها. مش هينفع نرجّعهم.' : 'هتتشال المجموعة.', 'احذف', function(){
         DB.groups=DB.groups.filter(function(x){return x.id!==id;});
+        if(!DB.del) DB.del={moves:{},groups:{}};
+        if(!DB.del.groups) DB.del.groups={};
+        if(!DB.del.moves) DB.del.moves={};
+        DB.del.groups[id]=Date.now();
+        DB.moves.forEach(function(x){ if(x.groupId===id) DB.del.moves[x.id]=Date.now(); });
         DB.moves=DB.moves.filter(function(x){return x.groupId!==id;});
         save(); go('#/manage'); render(); toast('تم الحذف');
       }, true);
@@ -3308,7 +3319,11 @@ render();
   window.__SYNC_URL=SYNC_URL;
   var DEVKEY='elwazna.dev';
   var timer=null, busy=false;
+  function sesKey(){
+    try{ var x=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); return (x&&x.key&&/^[A-Za-z0-9]{20,64}$/.test(x.key))?x.key:null; }catch(e){ return null; }
+  }
   function devKey(){
+    var ak=sesKey(); if(ak) return ak;
     var k=null;
     try{ k=localStorage.getItem(DEVKEY); }catch(e){}
     if(!k || !/^[A-Za-z0-9]{20,64}$/.test(k)){
@@ -3333,19 +3348,59 @@ render();
       if(ok){ if(!DB.settings) DB.settings={}; DB.settings.cloudAt=Date.now(); }
     }).catch(function(){}).then(function(){ busy=false; });
   }
+  function mergeRemote(remote){
+    if(!remote || (!remote.moves && !remote.groups)) return false;
+    var changed=false;
+    if(!DB.del) DB.del={moves:{},groups:{}};
+    if(!DB.del.moves) DB.del.moves={};
+    if(!DB.del.groups) DB.del.groups={};
+    var rd=(remote.del&&remote.del.moves)||{}, rg=(remote.del&&remote.del.groups)||{};
+    Object.keys(rd).forEach(function(k){ if(!DB.del.moves[k] || rd[k]>DB.del.moves[k]) DB.del.moves[k]=rd[k]; });
+    Object.keys(rg).forEach(function(k){ if(!DB.del.groups[k] || rg[k]>DB.del.groups[k]) DB.del.groups[k]=rg[k]; });
+    var haveM={}, haveG={};
+    (DB.moves||[]).forEach(function(m){ haveM[m.id]=1; });
+    (DB.groups||[]).forEach(function(g){ haveG[g.id]=1; });
+    (remote.groups||[]).forEach(function(g){
+      if(!g || !g.id || haveG[g.id] || DB.del.groups[g.id]) return;
+      DB.groups.push(g); haveG[g.id]=1; changed=true;
+    });
+    (remote.moves||[]).forEach(function(m){
+      if(!m || !m.id || haveM[m.id] || DB.del.moves[m.id]) return;
+      if(m.groupId && DB.del.groups[m.groupId]) return;
+      DB.moves.push(m); haveM[m.id]=1; changed=true;
+    });
+    var b1=DB.groups.length, b2=DB.moves.length;
+    DB.groups=DB.groups.filter(function(g){ return !DB.del.groups[g.id]; });
+    DB.moves=DB.moves.filter(function(m){ return !DB.del.moves[m.id] && !(m.groupId && DB.del.groups[m.groupId]); });
+    if(DB.groups.length!==b1 || DB.moves.length!==b2) changed=true;
+    var c1=DB.counter||0, c2=remote.counter||0;
+    if(c2>c1){ DB.counter=c2; changed=true; }
+    var rs=remote.settings||{}, ls=DB.settings||{};
+    var rt=rs.updatedAt||0, lt=ls.updatedAt||0;
+    if(rt>lt){
+      Object.keys(rs).forEach(function(k){ if(k!=='cloudAt') ls[k]=rs[k]; });
+      DB.settings=ls; changed=true;
+    }
+    return changed;
+  }
   function pull(){
-    if(!SYNC_URL || !isEmpty()) return;
+    if(!SYNC_URL) return;
+    if(navigator.onLine===false) return;
     fetch(SYNC_URL+'/backup?k='+encodeURIComponent(devKey()),{cache:'no-store'}).then(function(r){
       if(!r.ok) return null;
       return r.json();
     }).then(function(d){
-      if(!d || !d.moves) return;
-      DB={ groups:d.groups||[], moves:d.moves||[], settings:d.settings||{}, lists:d.lists||{}, counter:d.counter||0 };
-      save();
-      try{ render(); }catch(e){}
-      try{ toast('رجّعت نسختك من السحابة'); }catch(e){}
+      if(!d) return;
+      var wasEmpty=isEmpty();
+      var ch=mergeRemote(d);
+      if(ch){
+        save();
+        try{ render(); }catch(e){}
+        try{ toast(wasEmpty?'رجّعت نسختك من السحابة':'اتزامنت مع السحابة'); }catch(e){}
+      }
     }).catch(function(){});
   }
+  window.__syncMerge=mergeRemote;
   window.__syncPush=function(){ if(!SYNC_URL) return; if(timer) clearTimeout(timer); timer=setTimeout(push, 8000); };
   window.__syncPull=pull;
   window.__syncStatus=function(){ return { url:SYNC_URL, key:devKey(), at:(DB.settings&&DB.settings.cloudAt)||0 }; };
@@ -3427,9 +3482,9 @@ render();
       .then(function(r){ return r.json(); })
       .then(function(d){
         if(d && d.ok && d.token){
-          writeSes({u:d.u||u, token:d.token});
+          writeSes({u:d.u||u, token:d.token, key:d.key||''});
           lok.textContent='تم الدخول';
-          setTimeout(unlock,350);
+          setTimeout(function(){ unlock(); try{ if(window.__syncPull) window.__syncPull(); }catch(e){} },350);
         } else {
           lok.textContent='';
           lerr.textContent = (d && d.error==='wrong') ? 'الاسم أو كلمة المرور مش صح' : 'مش قادر أدخل، اتأكد من النت وجرب تاني';
@@ -3447,7 +3502,7 @@ render();
       return fetch(url+'/setpass',{method:'POST',headers:{'content-type':'application/json'},
         body:JSON.stringify({token:x?x.token:'',u:u,p:p})})
         .then(function(r){ return r.json(); })
-        .then(function(d){ if(d&&d.ok){ writeSes({u:d.u||u, token:(x?x.token:'')}); } return d; });
+        .then(function(d){ if(d&&d.ok){ writeSes({u:d.u||u, token:(x?x.token:''), key:(d.key||(x&&x.key)||'')}); } return d; });
     }
   };
 })();
