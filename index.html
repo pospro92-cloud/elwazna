@@ -1577,7 +1577,7 @@ function viewCrews(){
 }
 
 function viewManage(){
-  setTop({title:'مجموعات العمال', sub:'إضافة وتعديل المجموعات', back:true, noMenu:true});
+  setTop({title:'الإعدادات', sub:'المجموعات والتقارير والحساب', back:true, noMenu:true});
   var h='<div class="sec"><h2>المجموعات</h2><span class="muted" style="font-size:14px">'+DB.groups.length+'</span></div>';
   if(!DB.groups.length){
     h+='<div class="card empty">مفيش مجموعات لسه.</div>';
@@ -1594,7 +1594,7 @@ function viewManage(){
     });
     h+='</div>';
   }
-  h+='<div class="sec"><h2>الإعدادات</h2></div>'+
+  h+='<div class="sec"><h2>التقارير والبيانات</h2></div>'+
      '<button class="grow" data-act="open-reports" style="width:100%;margin-bottom:10px"><span class="nm"><b>تقارير الفترة</b><small>حسب الجهة والمزارع والعربيات والمجموعات والمديونيات</small></span><span class="chev">‹</span></button>'+
      '<button class="grow" data-act="open-backup" style="width:100%;margin-bottom:10px"><span class="nm"><b>النسخة الاحتياطية</b><small>احفظ بياناتك في ملف، أو رجّعها تاني</small></span><span class="chev">‹</span></button>'+
      '<button class="grow" data-act="acct-sheet" style="width:100%;margin-bottom:10px"><span class="nm"><b>اسم المستخدم وكلمة المرور</b><small>تغيير بيانات الدخول</small></span><span class="chev">‹</span></button>'+
