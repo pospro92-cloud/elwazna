@@ -452,9 +452,9 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
     <div id="panelLogin" hidden>
       <div style="font-size:14px;color:#666;margin-bottom:16px">ادخل باسم المستخدم وكلمة المرور</div>
       <div style="font-size:12px;color:#888;margin-bottom:4px;text-align:right">اسم المستخدم</div>
-      <input id="uname" autocomplete="username" placeholder="اسم المستخدم" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:17px;margin-bottom:12px;text-align:right">
+      <input id="uname" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="اسم المستخدم" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:17px;margin-bottom:12px;text-align:right">
       <div style="font-size:12px;color:#888;margin-bottom:4px;text-align:right">كلمة المرور</div>
-      <input id="upass" type="password" autocomplete="current-password" placeholder="كلمة المرور" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:17px;margin-bottom:12px;text-align:right">
+      <input id="upass" type="password" autocomplete="off" placeholder="كلمة المرور" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:17px;margin-bottom:12px;text-align:right">
       <button id="loginBtn" style="width:100%;padding:14px;border:0;border-radius:12px;background:#1d6b4c;color:#fff;font-size:17px;font-weight:700">دخول</button>
       <div id="loginErr" style="color:#B3261E;font-size:13px;margin-top:10px;min-height:18px"></div>
       <div id="loginOk" style="color:#1d6b4c;font-size:13px;margin-top:6px;min-height:18px"></div>
@@ -3798,9 +3798,10 @@ render();
   var panelAct=document.getElementById('panelAct'), panelLogin=document.getElementById('panelLogin');
   function showLogin(){
     panelAct.hidden=true; panelLogin.hidden=false;
+    /* شاشة الدخول لازم تبدأ فاضية دايمًا: مفيش اسم مستخدم ولا كلمة مرور متحفظين ولا مقترحين */
     var u=document.getElementById('uname'), pw=document.getElementById('upass');
-    if(u && !u.value){ u.value = (ses && ses.u) ? ses.u : 'admin'; }
-    if(pw && !pw.value && !(ses && ses.token)){ pw.value='admin'; }
+    if(u) u.value='';
+    if(pw) pw.value='';
   }
   if(act){ showLogin(); }
   var btn=document.getElementById('actBtn'), inp=document.getElementById('actInput');
