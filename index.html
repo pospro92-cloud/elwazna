@@ -453,6 +453,20 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
       <button id="loginBtn" style="width:100%;padding:14px;border:0;border-radius:12px;background:#1d6b4c;color:#fff;font-size:17px;font-weight:700">دخول</button>
       <div id="loginErr" style="color:#B3261E;font-size:13px;margin-top:10px;min-height:18px"></div>
       <div id="loginOk" style="color:#1d6b4c;font-size:13px;margin-top:6px;min-height:18px"></div>
+      <button id="signupLink" type="button" style="width:100%;padding:12px;margin-top:10px;border:1.5px solid #1d6b4c;border-radius:12px;background:#fff;color:#1d6b4c;font-size:16px;font-weight:700">تفعيل حساب جديد</button>
+    </div>
+    <div id="panelSignup" hidden>
+      <div style="font-size:14px;color:#666;margin-bottom:16px">معاك كود تفعيل؟ اكتبه واختار اسمك وكلمة المرور.</div>
+      <div style="font-size:12px;color:#888;margin-bottom:4px;text-align:right">كود التفعيل</div>
+      <input id="scode" autocomplete="off" placeholder="XXXX-XXXX" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:17px;margin-bottom:12px;text-align:center;letter-spacing:2px">
+      <div style="font-size:12px;color:#888;margin-bottom:4px;text-align:right">اسم المستخدم</div>
+      <input id="suser" autocomplete="off" placeholder="اسم المستخدم" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:17px;margin-bottom:12px;text-align:right">
+      <div style="font-size:12px;color:#888;margin-bottom:4px;text-align:right">كلمة المرور</div>
+      <input id="spass" type="password" autocomplete="new-password" placeholder="4 حروف على الأقل" style="width:100%;padding:14px;border:1.5px solid #ddd;border-radius:12px;font-size:17px;margin-bottom:12px;text-align:right">
+      <button id="signupBtn" type="button" style="width:100%;padding:14px;border:0;border-radius:12px;background:#1d6b4c;color:#fff;font-size:17px;font-weight:700">تفعيل الحساب</button>
+      <div id="signupErr" style="color:#B3261E;font-size:13px;margin-top:10px;min-height:18px"></div>
+      <div id="signupOk" style="color:#1d6b4c;font-size:13px;margin-top:6px;min-height:18px"></div>
+      <button id="backLoginBtn" type="button" style="width:100%;padding:12px;margin-top:10px;border:1.5px solid #ccc;border-radius:12px;background:#fff;color:#555;font-size:15px;font-weight:700">رجوع للدخول</button>
     </div>
 
   </div>
@@ -1975,6 +1989,31 @@ function acctNew(){
     else { msg.textContent='مش قادر أعمل الحساب ('+((d&&d.error)||'مفيش رد')+')'; }
   }).catch(function(){ msg.textContent='مفيش نت'; });
 }
+function acctCodes(){
+  var box=document.getElementById('codesList');
+  var A=window.__acct;
+  if(!A||!A.codes){ if(box) box.textContent=''; return; }
+  A.codes().then(function(d){
+    if(!box) return;
+    if(!d||!d.ok){ box.textContent='مش قادر أجيب الأكواد'; return; }
+    if(!d.codes.length){ box.textContent='مفيش أكواد لسه'; return; }
+    box.innerHTML=d.codes.map(function(c){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)">'+
+        '<b style="direction:ltr;letter-spacing:1px">'+esc(c.code)+'</b>'+
+        '<span style="color:'+(c.used?'#B3261E':'#1d6b4c')+';font-weight:700">'+(c.used?('مستخدم · '+esc(c.used.u||'')):'متاح')+'</span></div>';
+    }).join('');
+  }).catch(function(){ if(box) box.textContent='مفيش نت'; });
+}
+function acctNewCode(){
+  var box=document.getElementById('codesList');
+  var A=window.__acct;
+  if(!A||!A.newCode) return;
+  if(box) box.textContent='بيعمل كود...';
+  A.newCode().then(function(d){
+    if(d&&d.ok&&d.code){ toast('كود جديد: '+d.code); acctCodes(); }
+    else if(box) box.textContent=(d&&d.error==='notadmin')?'الحساب ده مش مسموح له':'مش قادر أعمل كود';
+  }).catch(function(){ if(box) box.textContent='مفيش نت'; });
+}
 function acctSheet(){
   var A=window.__acct||{};
   var adminBlock=(A.isAdmin&&A.isAdmin())
@@ -1985,6 +2024,12 @@ function acctSheet(){
         '<label class="f" for="np1">كلمة المرور</label><input class="inp" id="np1" type="password" autocomplete="new-password" placeholder="4 حروف على الأقل">'+
         '<div class="hint" id="namsg" style="min-height:18px"></div>'+
         '<button class="btn primary" data-act="acct-new" style="margin-top:4px">اعمل الحساب</button>'+
+        '<div style="margin-top:16px;border-top:1px dashed var(--line);padding-top:12px">'+
+          '<div style="font-weight:700;font-size:16px;margin-bottom:4px">أكواد التفعيل</div>'+
+          '<div class="hint" style="margin:0 0 8px">الكود بيتستخدم مرة واحدة: العميل بيكتبه في «تفعيل حساب جديد» ويعمل اسمه وكلمة المرور بنفسه.</div>'+
+          '<button class="btn primary" data-act="acct-code" style="margin-top:2px">اعمل كود جديد</button>'+
+          '<div id="codesList" class="hint" style="margin-top:10px">بيحمّل...</div>'+
+        '</div>'+
       '</div>'
     : '';
   openSheet('<h3>الحساب</h3><p>غيّر اسم المستخدم أو كلمة المرور. بتتحدّث على السيرفر على طول.</p>'+
@@ -1994,6 +2039,7 @@ function acctSheet(){
     '<button class="btn primary" data-act="acct-save" style="margin-top:8px">حفظ</button>'+
     '<button class="btn ghost" data-act="close-sheet" style="margin-top:10px">إلغاء</button>'+
     '<button class="btn danger" data-act="acct-logout" style="margin-top:10px">خروج من الحساب</button>'+adminBlock);
+  if(adminBlock) setTimeout(acctCodes,60);
 }
 function acctSave(){
   var u=(document.getElementById('acu').value||'').trim().toLowerCase();
@@ -3336,6 +3382,7 @@ document.addEventListener('click',function(ev){
     else if(act==='acct-sheet'){ acctSheet(); }
     else if(act==='acct-save'){ acctSave(); }
     else if(act==='acct-new'){ acctNew(); }
+    else if(act==='acct-code'){ acctNewCode(); }
     else if(act==='acct-logout'){ acctLogout(); }
     else if(act==='copy-export'){ openCopy(exportJSON(),'نسخة البيانات'); }
     else if(act==='pick-import'){ document.getElementById('importFile').click(); }
@@ -3649,11 +3696,65 @@ render();
   }
   lbtn.addEventListener('click', tryLogin);
   up.addEventListener('keydown', function(e){ if(e.key==='Enter') tryLogin(); });
+
+  var panelSignup=document.getElementById('panelSignup');
+  var slink=document.getElementById('signupLink'), backBtn=document.getElementById('backLoginBtn');
+  if(slink) slink.addEventListener('click',function(){
+    panelAct.hidden=true; panelLogin.hidden=true; if(panelSignup) panelSignup.hidden=false;
+    var sc=document.getElementById('scode'); if(sc) setTimeout(function(){ sc.focus(); },60);
+  });
+  if(backBtn) backBtn.addEventListener('click',function(){
+    if(panelSignup) panelSignup.hidden=true; panelLogin.hidden=false;
+  });
+  function trySignup(){
+    var code=(document.getElementById('scode').value||'').trim();
+    var su=(document.getElementById('suser').value||'').trim().toLowerCase();
+    var sp=document.getElementById('spass').value||'';
+    var se=document.getElementById('signupErr'), so=document.getElementById('signupOk');
+    if(!code){ se.textContent='اكتب كود التفعيل'; return; }
+    if(su.length<3){ se.textContent='اسم المستخدم قصير'; return; }
+    if(sp.length<4){ se.textContent='كلمة المرور قصيرة'; return; }
+    se.textContent=''; so.textContent='بيتفعل...';
+    fetch(url+'/signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:code,u:su,p:sp})})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(d && d.ok && d.token){
+          writeSes({u:d.u||su, token:d.token, key:d.key||'', admin:!!d.admin});
+          so.textContent='تم التفعيل';
+          setTimeout(function(){ location.reload(); },350);
+          return;
+        }
+        so.textContent='';
+        if(d && d.error==='badcode') se.textContent='الكود مش صح — اتأكد منه وجرب تاني';
+        else if(d && d.error==='used') se.textContent='الكود ده مستخدم قبل كده — هات كود جديد';
+        else if(d && d.error==='taken') se.textContent='الاسم ده مستخدم، اختار اسم تاني';
+        else if(d && d.error==='badname') se.textContent='الاسم بحروف إنجليزي وأرقام ونقطة أو شرطة بس';
+        else if(d && d.error==='short') se.textContent='الاسم أو كلمة المرور قصيرين';
+        else se.textContent='مش قادر أفعل، اتأكد من النت وجرب تاني';
+      })
+      .catch(function(){ so.textContent=''; se.textContent='مفيش نت — جرب لما النت يرجع'; });
+  }
+  var sbtn=document.getElementById('signupBtn');
+  if(sbtn) sbtn.addEventListener('click',trySignup);
+  var scEl=document.getElementById('scode');
+  if(scEl) scEl.addEventListener('keydown',function(e){ if(e.key==='Enter'){ var x=document.getElementById('suser'); if(x) x.focus(); } });
   function defineAcct(){
   window.__acct={
     token:function(){ var x=readSes(); return x?x.token:''; },
     user:function(){ var x=readSes(); return x?x.u:''; },
     isAdmin:function(){ var x=readSes(); return !!(x&&x.admin); },
+    newCode:function(){
+      var x=readSes();
+      return fetch(url+'/admin/code',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({token:x?x.token:''})})
+        .then(function(r){ return r.json(); });
+    },
+    codes:function(){
+      var x=readSes();
+      return fetch(url+'/admin/codes',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({token:x?x.token:''})})
+        .then(function(r){ return r.json(); });
+    },
     create:function(u,p){
       var x=readSes();
       return fetch(url+'/admin/new',{method:'POST',headers:{'content-type':'application/json'},
