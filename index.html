@@ -1913,7 +1913,7 @@ function acctTok(){ try{ var x=JSON.parse(localStorage.getItem('elwazna.ses')||'
 function viewAccounts(){
   if(!isAdm()) return '';
   setTop({title:'الحسابات', sub:'قائمة الحسابات ونسخ البيانات', back:true, noMenu:true});
-  var h='<div class="hint" style="margin:0 0 12px">شاشة الدعم: كل الحسابات اللي على السيرفر، ومن هنا تنزّل نسخة بيانات أي حساب لو العميل طلب مساعدة. الحساب العادي مش بيشوف الشاشة دي.</div>'+
+  var h='<div class="hint" style="margin:0 0 12px">شاشة الدعم: كل الحسابات اللي على السيرفر، ومن هنا تنزّل نسخة بيانات أي حساب، أو تحذف حساب خلاص مش محتاجه. الحساب العادي مش بيشوف الشاشة دي.</div>'+
     '<div id="acctList" class="card" style="padding:14px"><div class="muted">بيحمّل…</div></div>'+
     '<button class="btn ghost" data-act="accs-reload" style="width:100%;margin-top:12px">حدّث القائمة</button>';
   setBar('');
@@ -1934,7 +1934,8 @@ function accsLoad(){
         return '<div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px dashed var(--line)">'+
           '<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">'+esc(a.u)+(a.admin?' <span class="muted" style="font-size:12px">· أدمن</span>':'')+'</div>'+
           '<div class="muted" style="font-size:13px">'+cnt+' · آخر نسخة '+when+'</div></div>'+
-          '<button class="btn ghost small" data-act="accs-dl" data-u="'+esc(a.u)+'">نزّل نسخة</button></div>';
+          '<button class="btn ghost small" data-act="accs-dl" data-u="'+esc(a.u)+'">نزّل نسخة</button>'+
+          (a.u===myUser()?'':'<button class="btn danger small" data-act="accs-del" data-u="'+esc(a.u)+'">حذف</button>')+'</div>';
       }).join('');
       el.innerHTML='<div class="muted" style="font-size:13px;margin-bottom:6px">'+num(d.count)+' حساب</div>'+rows;
     })
@@ -1955,6 +1956,23 @@ function accsDownload(u){
       toast('تم تنزيل نسخة '+u);
     })
     .catch(function(){ toast('مفيش نت'); });
+}
+function myUser(){ try{ var x=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); return (x&&x.u)||''; }catch(e){ return ''; } }
+function accsDelete(u){
+  confirmSheet('حذف حساب '+u,'هيتشال الحساب من السيرفر ومعاه نسخة بياناته على السحابة، وهيتقفل الدخول عليه. البيانات اللي على تليفونه هو بس هي اللي تفضل. مفيش رجوع بعد الحذف.','احذف الحساب',function(){
+    var url=window.__SYNC_URL||'https://elwazna-sync.titanium92.workers.dev';
+    fetch(url+'/admin/delete',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:acctTok(),u:u})})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(!d||!d.ok){
+          var e=(d&&d.error)||'';
+          toast(e==='self'?'مش ممكن تحذف حسابك اللي انت داخل بيه':(e==='noaccount'?'الحساب ده مش موجود':'مش قادر أحذف الحساب'));
+          return;
+        }
+        toast('اتحذف حساب '+u); accsLoad();
+      })
+      .catch(function(){ toast('مفيش نت'); });
+  },true);
 }
 var MOVE_KINDS=['load','pay','cash','cexp'];
 var KIND_AR={load:'حمولة',pay:'دفعة مجموعة',cash:'نقدية',cexp:'مصروف'};
@@ -3510,6 +3528,7 @@ document.addEventListener('click',function(ev){
     else if(act==='open-accounts'){ go('#/accounts'); }
     else if(act==='accs-reload'){ accsLoad(); }
     else if(act==='accs-dl'){ accsDownload(el.getAttribute('data-u')); }
+    else if(act==='accs-del'){ accsDelete(el.getAttribute('data-u')); }
     else if(act==='export'){ doExport(); }
     else if(act==='go-backup'){ location.hash='#/backup'; }
     else if(act==='acct-sheet'){ acctSheet(); }
