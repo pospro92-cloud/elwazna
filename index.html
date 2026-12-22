@@ -1114,6 +1114,10 @@ function setTop(opts){
   window.__lastRoute=__r; window.__lastTitle=__t;
 }
 
+/* الباك أب المحلي (ملف النسخة + النسخة التلقائية) للأدمن بس */
+function isAdm(){
+  try{ var x=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); return !!(x&&x.admin); }catch(e){ return false; }
+}
 /* ===== الشاشة الرئيسية ===== */
 function viewHome(){
   setTop({title:'الوزنة', flat:false, noMenu:false});
@@ -1133,7 +1137,7 @@ function viewHome(){
   }
   var __lb=(DB.settings&&DB.settings.lastBackupAt)||0;
   var __days=__lb?Math.floor((Date.now()-__lb)/86400000):999;
-  if(__days>=7 && !window.__autoBakOn){
+  if(isAdm() && __days>=7 && !window.__autoBakOn){
     html+='<button class="warnbox" data-act="go-backup" style="width:100%;text-align:right;border:2px solid #E8C9A0;background:#FFF6E5;color:#7A4B00;margin-bottom:10px;border-radius:12px;font:inherit;font-size:14px;font-weight:700;padding:10px 12px">'+
       (__lb?('آخر نسخة احتياطية من '+__days+' يوم — اضغط تحفظ نسخة'):'معملتش نسخة احتياطية لسه — اضغط تحفظ نسخة')+'</button>';
   }
@@ -1810,7 +1814,7 @@ function viewManage(){
   }
   h+='<div class="sec"><h2>التقارير والبيانات</h2></div>'+
      '<button class="grow" data-act="open-reports" style="width:100%;margin-bottom:10px"><span class="nm"><b>تقارير الفترة</b><small>حسب الجهة والمزارع والعربيات والمجموعات والمديونيات</small></span><span class="chev">‹</span></button>'+
-     '<button class="grow" data-act="open-backup" style="width:100%;margin-bottom:10px"><span class="nm"><b>النسخة الاحتياطية</b><small>احفظ بياناتك في ملف، أو رجّعها تاني</small></span><span class="chev">‹</span></button>'+
+     (isAdm()?'<button class="grow" data-act="open-backup" style="width:100%;margin-bottom:10px"><span class="nm"><b>النسخة الاحتياطية</b><small>احفظ بياناتك في ملف، أو رجّعها تاني</small></span><span class="chev">‹</span></button>':'')+
      '<button class="grow" data-act="acct-sheet" style="width:100%;margin-bottom:10px"><span class="nm"><b>اسم المستخدم وكلمة المرور</b><small>تغيير بيانات الدخول</small></span><span class="chev">‹</span></button>'+
      '<button class="grow" data-act="reset-start" style="width:100%"><span class="nm"><b style="color:var(--red)">تصفير البيانات</b><small>يمسح كل الحركات والمجموعات ويرجّع التطبيق زي أول مرة</small></span><span class="chev">‹</span></button>';
   setBar('');
@@ -1844,8 +1848,8 @@ function resetSheet(){
   openSheet('<h3 style="color:var(--red)">تصفير البيانات</h3>'+
     '<p style="margin-top:4px">هيتم مسح الحاجات دي كلها من التطبيق:</p>'+
     '<div style="margin:6px 0 10px">'+rows+'</div>'+
-    '<div class="hint" style="margin-bottom:12px">رقم الحركة هيرجع يبدأ من 1. مفيش رجوع بعد المسح غير باستيراد نسخة احتياطية.</div>'+
-    '<button class="btn ghost" data-act="reset-backup" style="width:100%;margin-bottom:10px">نزّل نسخة احتياطية الأول</button>'+
+    '<div class="hint" style="margin-bottom:12px">رقم الحركة هيرجع يبدأ من 1. '+(isAdm()?'مفيش رجوع بعد المسح غير باستيراد نسخة احتياطية.':'مفيش رجوع بعد المسح.')+'</div>'+
+    (isAdm()?'<button class="btn ghost" data-act="reset-backup" style="width:100%;margin-bottom:10px">نزّل نسخة احتياطية الأول</button>':'')+
     '<div style="display:flex;gap:10px">'+
       '<button class="btn danger" data-act="reset-confirm">امسح كل البيانات</button>'+
       '<button class="btn ghost" data-act="close-sheet">إلغاء</button>'+
@@ -1874,6 +1878,7 @@ function doReset(){
 
 /* ===== النسخة الاحتياطية ===== */
 function viewBackup(){
+  if(!isAdm()) return '';
   setTop({title:'النسخة الاحتياطية', sub:'تصدير واستيراد', back:true, noMenu:true});
   var h='<div class="card" style="padding:16px">'+
     '<div style="font-weight:700;font-size:17px;margin-bottom:4px">تصدير</div>'+
@@ -3280,7 +3285,7 @@ function render(){
   else if(r.name==='cash'){ v.innerHTML=viewCash(r.sid); wireCash(); wireFilter(); }
   else if(r.name==='owners'){ v.innerHTML=viewOwners(); }
   else if(r.name==='owner'){ v.innerHTML=viewOwner(r.id); }
-  else if(r.name==='backup') v.innerHTML=viewBackup();
+  else if(r.name==='backup'){ if(isAdm()){ v.innerHTML=viewBackup(); } else { v.innerHTML=viewHome(); location.replace('#/'); } }
 }
 /* ===== الأحداث ===== */
 document.addEventListener('click',function(ev){
@@ -3504,6 +3509,10 @@ render();
 (function(){
   var DBNAME='elwazna-fs', STORE='handles', KEYNAME='autoBackup:'+(NS||'anon'), OLDNAME='autoBackup';
   var handle=null, timer=null;
+  /* النسخة التلقائية على الجهاز للأدمن بس — الحساب العادي مالوش أي علاقة بملفات النسخ */
+  var __adm=false;
+  try{ var __s=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); __adm=!!(__s&&__s.admin); }catch(e){}
+  if(!__adm) return;
   function idb(){
     return new Promise(function(res,rej){
       var r=indexedDB.open(DBNAME,1);
