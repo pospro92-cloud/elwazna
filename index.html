@@ -3704,7 +3704,11 @@ render();
       method:'PUT', headers:{'content-type':'application/json','x-elwazna-token':tk}, body:body
     }).then(function(r){
       if(r.status===401 || r.status===403){
-        if(window.__acctLock) window.__acctLock('الحساب دا اتقفل. كلم الدعم.');
+        var uu=''; try{ uu=JSON.parse(localStorage.getItem('elwazna.ses')||'{}').u||''; }catch(e){}
+        fetch(SYNC_URL+'/me',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:tk,u:uu})})
+          .then(function(r2){ return r2.json(); })
+          .then(function(d2){ if(window.__acctLock) window.__acctLock((d2&&d2.error==='closed')?'الحساب دا اتقفل. كلم الدعم.':'انتهت الجلسة. ادخل تاني.'); })
+          .catch(function(){ if(window.__acctLock) window.__acctLock('الحساب دا اتقفل. كلم الدعم.'); });
         return false;
       }
       return r.ok;
@@ -3814,10 +3818,10 @@ render();
     unlock(); defineAcct();
     /* نسأل السيرفر: الحساب لسه موجود؟ لو اتحذف أو الجلسة اتلغت نقفل على طول */
     try{
-      fetch(url+'/me',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:ses.token})})
+      fetch(url+'/me',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:ses.token,u:ses.u})})
         .then(function(r){ return r.json().then(function(d){ return {s:r.status,d:d}; }); })
         .then(function(x){
-          if(x.s===401){ lockOut((x.d&&x.d.error==='noaccount')?'الحساب دا اتقفل. كلم الدعم.':'انتهت الجلسة. ادخل تاني.'); return; }
+          if(x.s===401){ var __e=(x.d&&x.d.error)||''; lockOut((__e==='noaccount'||__e==='closed')?'الحساب دا اتقفل. كلم الدعم.':'انتهت الجلسة. ادخل تاني.'); return; }
           var d=x.d;
           if(!d || !d.ok) return;
           var adm=!!d.admin;
