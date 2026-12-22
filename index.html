@@ -1099,6 +1099,7 @@ function route(){
   if(parts[0]==='owners') return {name:'owners'};
   if(parts[0]==='owner'&&parts[1]) return {name:'owner',id:decodeURIComponent(parts.slice(1).join('/'))};
   if(parts[0]==='backup') return {name:'backup'};
+  if(parts[0]==='accounts') return {name:'accounts'};
   return {name:'home'};
 }
 function setBar(html){ document.getElementById('barInner').innerHTML=html; }
@@ -1814,6 +1815,7 @@ function viewManage(){
   }
   h+='<div class="sec"><h2>التقارير والبيانات</h2></div>'+
      '<button class="grow" data-act="open-reports" style="width:100%;margin-bottom:10px"><span class="nm"><b>تقارير الفترة</b><small>حسب الجهة والمزارع والعربيات والمجموعات والمديونيات</small></span><span class="chev">‹</span></button>'+
+     (isAdm()?'<button class="grow" data-act="open-accounts" style="width:100%;margin-bottom:10px"><span class="nm"><b>الحسابات</b><small>كل الحسابات وتنزيل نسخة بيانات أي حساب</small></span><span class="chev">‹</span></button>':'')+
      (isAdm()?'<button class="grow" data-act="open-backup" style="width:100%;margin-bottom:10px"><span class="nm"><b>النسخة الاحتياطية</b><small>احفظ بياناتك في ملف، أو رجّعها تاني</small></span><span class="chev">‹</span></button>':'')+
      '<button class="grow" data-act="acct-sheet" style="width:100%;margin-bottom:10px"><span class="nm"><b>اسم المستخدم وكلمة المرور</b><small>تغيير بيانات الدخول</small></span><span class="chev">‹</span></button>'+
      '<button class="grow" data-act="reset-start" style="width:100%"><span class="nm"><b style="color:var(--red)">تصفير البيانات</b><small>يمسح كل الحركات والمجموعات ويرجّع التطبيق زي أول مرة</small></span><span class="chev">‹</span></button>';
@@ -1905,6 +1907,54 @@ function viewBackup(){
      '<button class="btn danger" data-act="wipe">امسح كل البيانات</button></div>';
   setBar('');
   return h;
+}
+/* ===== الحسابات (أدمن) ===== */
+function acctTok(){ try{ var x=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); return (x&&x.token)||''; }catch(e){ return ''; } }
+function viewAccounts(){
+  if(!isAdm()) return '';
+  setTop({title:'الحسابات', sub:'قائمة الحسابات ونسخ البيانات', back:true, noMenu:true});
+  var h='<div class="hint" style="margin:0 0 12px">شاشة الدعم: كل الحسابات اللي على السيرفر، ومن هنا تنزّل نسخة بيانات أي حساب لو العميل طلب مساعدة. الحساب العادي مش بيشوف الشاشة دي.</div>'+
+    '<div id="acctList" class="card" style="padding:14px"><div class="muted">بيحمّل…</div></div>'+
+    '<button class="btn ghost" data-act="accs-reload" style="width:100%;margin-top:12px">حدّث القائمة</button>';
+  setBar('');
+  return h;
+}
+function accsLoad(){
+  var el=document.getElementById('acctList'); if(!el) return;
+  var url=window.__SYNC_URL||'https://elwazna-sync.titanium92.workers.dev';
+  el.innerHTML='<div class="muted">بيحمّل…</div>';
+  fetch(url+'/admin/list',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:acctTok()})})
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(!d||!d.ok){ el.innerHTML='<div class="muted">مش قادر أجيب القائمة ('+esc((d&&d.error)||'مفيش رد')+')</div>'; return; }
+      if(!d.accounts||!d.accounts.length){ el.innerHTML='<div class="muted">مفيش حسابات لسه.</div>'; return; }
+      var rows=d.accounts.map(function(a){
+        var when=a.backupAt?new Date(a.backupAt).toLocaleDateString('ar-EG'):'—';
+        var cnt=(a.moves==null&&a.groups==null)?'مفيش نسخة على السيرفر':(num(a.moves||0)+' حركة · '+num(a.groups||0)+' مجموعة');
+        return '<div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px dashed var(--line)">'+
+          '<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">'+esc(a.u)+(a.admin?' <span class="muted" style="font-size:12px">· أدمن</span>':'')+'</div>'+
+          '<div class="muted" style="font-size:13px">'+cnt+' · آخر نسخة '+when+'</div></div>'+
+          '<button class="btn ghost small" data-act="accs-dl" data-u="'+esc(a.u)+'">نزّل نسخة</button></div>';
+      }).join('');
+      el.innerHTML='<div class="muted" style="font-size:13px;margin-bottom:6px">'+num(d.count)+' حساب</div>'+rows;
+    })
+    .catch(function(){ el.innerHTML='<div class="muted">مفيش نت</div>'; });
+}
+function accsDownload(u){
+  var url=window.__SYNC_URL||'https://elwazna-sync.titanium92.workers.dev';
+  toast('بينزّل نسخة '+u+'…');
+  fetch(url+'/admin/backup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:acctTok(),u:u})})
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(!d||!d.ok){ toast(d&&d.error==='nobackup'?'الحساب ده لسه ملهوش نسخة على السيرفر':'مش قادر أنزّل النسخة'); return; }
+      var blob=new Blob([JSON.stringify(d.backup,null,2)],{type:'application/json'});
+      var a=document.createElement('a');
+      a.href=URL.createObjectURL(blob); a.download='elwazna-'+u+'-'+todayISO()+'.json';
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ try{ URL.revokeObjectURL(a.href); }catch(e){} if(a.parentNode) a.parentNode.removeChild(a); },2000);
+      toast('تم تنزيل نسخة '+u);
+    })
+    .catch(function(){ toast('مفيش نت'); });
 }
 var MOVE_KINDS=['load','pay','cash','cexp'];
 var KIND_AR={load:'حمولة',pay:'دفعة مجموعة',cash:'نقدية',cexp:'مصروف'};
@@ -3286,6 +3336,7 @@ function render(){
   else if(r.name==='owners'){ v.innerHTML=viewOwners(); }
   else if(r.name==='owner'){ v.innerHTML=viewOwner(r.id); }
   else if(r.name==='backup'){ if(isAdm()){ v.innerHTML=viewBackup(); } else { v.innerHTML=viewHome(); location.replace('#/'); } }
+  else if(r.name==='accounts'){ if(isAdm()){ v.innerHTML=viewAccounts(); accsLoad(); } else { v.innerHTML=viewHome(); location.replace('#/'); } }
 }
 /* ===== الأحداث ===== */
 document.addEventListener('click',function(ev){
@@ -3456,6 +3507,9 @@ document.addEventListener('click',function(ev){
       }, true);
     }
     else if(act==='open-backup'){ go('#/backup'); }
+    else if(act==='open-accounts'){ go('#/accounts'); }
+    else if(act==='accs-reload'){ accsLoad(); }
+    else if(act==='accs-dl'){ accsDownload(el.getAttribute('data-u')); }
     else if(act==='export'){ doExport(); }
     else if(act==='go-backup'){ location.hash='#/backup'; }
     else if(act==='acct-sheet'){ acctSheet(); }
@@ -3722,7 +3776,24 @@ render();
   function writeSes(o){ try{ localStorage.setItem(SESK, JSON.stringify(o)); }catch(e){} }
   if(!url){ unlock(); return; }
   var ses=readSes();
-  if(ses && ses.token){ unlock(); defineAcct(); return; }
+  if(ses && ses.token){
+    unlock(); defineAcct();
+    /* نحدّث صلاحية الأدمن من السيرفر: جلسات قديمة اتعملت قبل ما السيرفر يرجّع admin */
+    try{
+      fetch(url+'/me',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:ses.token})})
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          if(!d || !d.ok) return;
+          var adm=!!d.admin;
+          if(adm!==!!ses.admin || (d.u && d.u!==ses.u)){
+            writeSes({u:d.u||ses.u, token:ses.token, key:ses.key||'', admin:adm});
+            try{ render(); }catch(e){}
+          }
+        })
+        .catch(function(){});
+    }catch(e){}
+    return;
+  }
   var act=readAct();
   var panelAct=document.getElementById('panelAct'), panelLogin=document.getElementById('panelLogin');
   function showLogin(){
