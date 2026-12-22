@@ -3699,9 +3699,16 @@ render();
     var sk=syncKey(); if(!sk) return;
     busy=true;
     var body=JSON.stringify(DB);
+    var tk=''; try{ var __x=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); tk=(__x&&__x.token)||''; }catch(e){}
     fetch(SYNC_URL+'/backup?k='+encodeURIComponent(sk),{
-      method:'PUT', headers:{'content-type':'application/json'}, body:body
-    }).then(function(r){ return r.ok; }).then(function(ok){
+      method:'PUT', headers:{'content-type':'application/json','x-elwazna-token':tk}, body:body
+    }).then(function(r){
+      if(r.status===401 || r.status===403){
+        if(window.__acctLock) window.__acctLock('الحساب دا اتقفل. كلم الدعم.');
+        return false;
+      }
+      return r.ok;
+    }).then(function(ok){
       if(ok){ if(!DB.settings) DB.settings={}; DB.settings.cloudAt=Date.now(); }
     }).catch(function(){}).then(function(){ busy=false; });
   }
@@ -3794,14 +3801,24 @@ render();
   function readSes(){ try{ return JSON.parse(localStorage.getItem(SESK)||'null'); }catch(e){ return null; } }
   function writeSes(o){ try{ localStorage.setItem(SESK, JSON.stringify(o)); }catch(e){} }
   if(!url){ unlock(); return; }
+  var LOCKK='elwazna.lockmsg';
+  /* قفل الحساب: نشيل الجلسة ونرجّع لشاشة الدخول برسالة. بيستخدم لما الحساب يتشال أو الجلسة تتلغي */
+  function lockOut(msg){
+    try{ localStorage.removeItem(SESK); }catch(e){}
+    try{ sessionStorage.setItem(LOCKK, msg||'الحساب دا اتقفل. كلم الدعم.'); }catch(e){}
+    try{ location.reload(); }catch(e){}
+  }
+  window.__acctLock=function(msg){ lockOut(msg); };
   var ses=readSes();
   if(ses && ses.token){
     unlock(); defineAcct();
-    /* نحدّث صلاحية الأدمن من السيرفر: جلسات قديمة اتعملت قبل ما السيرفر يرجّع admin */
+    /* نسأل السيرفر: الحساب لسه موجود؟ لو اتحذف أو الجلسة اتلغت نقفل على طول */
     try{
       fetch(url+'/me',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:ses.token})})
-        .then(function(r){ return r.json(); })
-        .then(function(d){
+        .then(function(r){ return r.json().then(function(d){ return {s:r.status,d:d}; }); })
+        .then(function(x){
+          if(x.s===401){ lockOut((x.d&&x.d.error==='noaccount')?'الحساب دا اتقفل. كلم الدعم.':'انتهت الجلسة. ادخل تاني.'); return; }
+          var d=x.d;
           if(!d || !d.ok) return;
           var adm=!!d.admin;
           if(adm!==!!ses.admin || (d.u && d.u!==ses.u)){
@@ -3849,6 +3866,8 @@ render();
 
   var lbtn=document.getElementById('loginBtn'), un=document.getElementById('uname'), up=document.getElementById('upass');
   var lerr=document.getElementById('loginErr'), lok=document.getElementById('loginOk');
+  var pendingLock=null; try{ pendingLock=sessionStorage.getItem(LOCKK); if(pendingLock) sessionStorage.removeItem(LOCKK); }catch(e){}
+  if(pendingLock){ showLogin(); if(lerr) lerr.textContent=pendingLock; }
   function tryLogin(){
     var u=(un.value||'').trim().toLowerCase(), p=(up.value||'');
     if(u.length<3){ lerr.textContent='اكتب اسم المستخدم'; return; }
@@ -3865,6 +3884,7 @@ render();
         } else {
           lok.textContent='';
           if(d && d.error==='noaccount') lerr.textContent='الحساب ده مش موجود. كلم اللي بيدير البرنامج يعملهولك.';
+          else if(d && d.error==='closed') lerr.textContent='الحساب دا اتقفل. كلم الدعم.';
           else if(d && d.error==='wrong') lerr.textContent='الاسم أو كلمة المرور مش صح';
           else lerr.textContent='مش قادر أدخل، اتأكد من النت وجرب تاني';
         }
