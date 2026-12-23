@@ -1056,6 +1056,7 @@ function route(){
   if(parts[0]==='s'&&parts[1]) return {name:'assoc',id:decodeURIComponent(parts.slice(1).join('/'))};
   if(parts[0]==='load') return {name:'load',sid:parts[1]?decodeURIComponent(parts[1]):'',groupId:parts[2]||''};
   if(parts[0]==='pay'&&parts[1]) return {name:'pay',id:parts[1]};
+  if(parts[0]==='edit'&&parts[1]) return {name:'edit',id:parts[1]};
   if(parts[0]==='crews') return {name:'crews'};
   if(parts[0]==='manage') return {name:'manage'};
   if(parts[0]==='reports') return {name:'reports'};
@@ -1394,6 +1395,7 @@ function loadCard(m, extraPaid, hideSupply){
   var title=(hideSupply? esc((m.groupId&&groupById(m.groupId)?groupById(m.groupId).name:m.groupName)||partyLabel(m.supply)) : esc(partyLabel(m.supply)));
   var h='<div class="mv load">'+
     '<div class="mvh"><div class="h1"><b>'+title+'</b><small>حركة '+(m.no||'—')+' · '+isoToDisp(m.date)+'</small></div>'+
+    '<button class="del" data-act="edit-move" data-id="'+m.id+'" aria-label="تعديل الحركة" style="color:var(--green);font-size:15px">✎</button>'+
     '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></div>'+
     '<div class="kv">'+
       '<div><span>اسم المزارع</span><b>'+esc(m.farmer||m.person||'—')+'</b></div>'+
@@ -1460,6 +1462,7 @@ function viewGroup(id){
       if(m.kind==='load'){
         html+='<div class="rrow"><span class="rh"><b>حمولة · '+esc(partyLabel(m.supply))+'</b>'+
           '<span class="rr">'+money(crewDueOf(m))+'</span>'+
+          '<button class="del" data-act="edit-move" data-id="'+m.id+'" aria-label="تعديل الحركة" style="color:var(--green);font-size:15px">✎</button>'+
           '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></span>'+
           '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(crewRateOf(m))+' · حركة '+num(m.no||0)+(m.owner?' · من '+esc(m.owner):'')+'</span></div>';
       } else if(m.kind==='pay' || m.kind==='cash'){
@@ -1656,7 +1659,7 @@ function viewLoadNew(){
   setTop({title:'تسجيل حركة', sub:'توريد جديد', back:true, noMenu:true});
   var pinned = DB.settings && DB.settings.tonPrice ? num(DB.settings.tonPrice) : '';
   var nextNo = (DB.counter||0)+1;
-  var nameRow = fld('farmer','اسم المزارع','owner','اسم المزارع')+
+  var nameRow = fld('farmer','اسم المزارع <b style="color:#B3261E">*</b>','owner','اسم المزارع')+
       fld('assocName','اسم الجمعية','assoc','اسم الجمعية')+
       fld('card','اسم البطاقة','card','اسم البطاقة');
   var h='<form id="loadForm" novalidate>'+
@@ -1667,6 +1670,7 @@ function viewLoadNew(){
         '<div class="fx"><input class="inp" type="date" id="d" value="'+todayISO()+'"></div></div>'+
       '<div class="chips"><button type="button" class="chip" data-act="date-today">اليوم</button><button type="button" class="chip" data-act="date-yesterday">أمس</button></div>'+
       '<div class="fgrid three">'+nameRow+'</div>'+
+      '<div class="hint" style="margin-top:-2px">اسم المزارع مطلوب — والجمعية بتتربط باسم المزارع.</div>'+
       '<div class="fgrid two">'+fld('driver','اسم السائق','driver','اسم السائق')+fld('car','رقم السيارة','car','4721 أ ب ج')+'</div>'+
       '<div class="hint">دوس على السهم ▾ جنب أي اسم تختار من المحفوظين، أو اكتب اسم جديد وهو هيتحفظ لوحده.</div>'+
       '<div class="sec" style="margin:16px 0 8px"><h2>الوزن</h2></div>'+
@@ -1681,6 +1685,146 @@ function viewLoadNew(){
     '</form>';
   setBar('<button class="btn primary" data-act="save-load">حفظ الحركة</button>');
   return h;
+}
+
+/* ===== تعديل حركة محفوظة ===== */
+function moveById(id){ return DB.moves.filter(function(x){ return x.id===id; })[0]||null; }
+/* أي قيد نقدية أو مصروف متعلّق بحركة بيتشال معاها، عشان ميفضلش قيد معلّق */
+function linkedMovesOf(id){
+  return DB.moves.filter(function(x){ return x.linkedMoveId===id || x.srcMoveId===id || x.loadRef===id; });
+}
+function delMoveWithLinks(id){
+  var ids={}; ids[id]=1;
+  linkedMovesOf(id).forEach(function(k){ ids[k.id]=1; });
+  DB.moves=DB.moves.filter(function(x){ return !ids[x.id]; });
+  if(!DB.del) DB.del={moves:{},groups:{}};
+  if(!DB.del.moves) DB.del.moves={};
+  Object.keys(ids).forEach(function(k){ DB.del.moves[k]=Date.now(); });
+  return Object.keys(ids).length;
+}
+function delMoveMsg(m){
+  var who=(m.farmer||m.person||m.owner||'').trim();
+  if(m.kind==='load'){
+    var extra=[];
+    if((m.cash||0)>0) extra.push('تسليم النقدية المسجل عليها '+money(m.cash));
+    if((m.exp||0)>0) extra.push('المصروف المسجل عليها '+money(m.exp));
+    var g=groupById(m.groupId);
+    return 'هتشيل الحمولة دي من الحساب'+
+      (extra.length? ('، ومعاها '+extra.join(' و')+' — مش هيبقى فيه قيد نقدي معلّق عليها') : '')+
+      '، وهتتخصم من وزن '+(who||'المزارع')+' ومن كشف '+(g?g.name:'المجموعة')+' وكشف الجمعية والتقارير وصافي الربح.';
+  }
+  if(m.kind==='pay' || m.kind==='cash'){
+    var gm=m.groupId?groupById(m.groupId):null;
+    return 'هتشيل قيد النقدية ده ('+money(m.cash!=null?m.cash:(m.amount||0))+') من الخزنة ومن كشف '+
+      (gm? gm.name : (who||partyLabel(m.supply)))+'، والباقي هيتحدّث لوحده.';
+  }
+  if(m.kind==='cexp'){
+    var gm2=m.groupId?groupById(m.groupId):null;
+    return 'هتشيل المصروف ده ('+money(m.amount||0)+') من الحساب ومن مصروفات '+
+      (gm2? gm2.name : (who||partyLabel(m.supply)))+' في النقدية، ومفيش حاجة هتفضل معلّقة.';
+  }
+  return 'هتشيل الحركة دي من الحساب.';
+}
+function editWorkBlock(works){
+  works = works||[];
+  return '<label class="f">نوع الشغل</label>'+
+    '<div class="chips" id="workChips">'+WORKS.map(function(w){
+      return '<button type="button" class="chip'+(works.indexOf(w)>=0?' on':'')+'" data-act="pick-work" data-work="'+w+'">'+w+'</button>';
+    }).join('')+'</div>'+
+    '<div class="conv" id="workHint">'+(works.length?workLabel(works):'اختار نوع واحد على الأقل')+'</div>';
+}
+function viewLoadEdit(id){
+  var m=moveById(id);
+  if(!m || m.kind!=='load'){ go('#/'); return ''; }
+  LOAD_MODE='one';
+  setTop({title:'تعديل حركة', sub:'حركة '+(m.no||'—'), back:true, noMenu:true});
+  var gopts=DB.groups.map(function(g){ return '<option value="'+esc(g.id)+'"'+(g.id===m.groupId?' selected':'')+'>'+esc(g.name)+'</option>'; }).join('');
+  var works=(m.works&&m.works.length)?m.works:(m.work===WORK_ALL_LABEL?WORKS.slice():[]);
+  var h='<form id="loadForm" novalidate>'+
+    '<div class="card" style="padding:16px 16px 18px">'+
+      '<div class="fl" style="margin-top:0"><label class="f">رقم الحركة</label>'+
+        '<div class="fx"><div class="inp ro" id="moveNo">'+num(m.no||0)+'</div></div></div>'+
+      '<div class="fl"><label class="f" for="d">التاريخ</label>'+
+        '<div class="fx"><input class="inp" type="date" id="d" value="'+(m.date||todayISO())+'"></div></div>'+
+      '<div class="fgrid three">'+
+        fld('farmer','اسم المزارع <b style="color:#B3261E">*</b>','owner','اسم المزارع')+
+        fld('assocName','اسم الجمعية','assoc','اسم الجمعية')+
+        fld('card','اسم البطاقة','card','اسم البطاقة')+
+      '</div>'+
+      '<div class="hint" style="margin-top:-2px">اسم المزارع مطلوب — والجمعية بتتربط باسم المزارع.</div>'+
+      '<div class="fgrid two">'+fld('driver','اسم السائق','driver','اسم السائق')+fld('car','رقم السيارة','car','4721 أ ب ج')+'</div>'+
+      '<label class="f" for="mgroup">المجموعة</label>'+
+      '<select class="inp" id="mgroup">'+(gopts||'<option value="">—</option>')+'</select>'+
+      '<div class="sec" style="margin:16px 0 8px"><h2>الوزن</h2></div>'+
+      '<div id="weightWrap" data-kind="edit">'+
+        '<div class="fl" style="margin-top:0"><label class="f" for="assocKg">الوزن</label>'+
+        '<div class="fx"><input class="inp" id="assocKg" inputmode="decimal" placeholder="0" value="'+(m.kg||'')+'"></div></div>'+
+        '<div class="conv" id="assocKgTons">'+tonsText(m.kg||0)+'</div>'+
+      '</div>'+
+      editWorkBlock(works)+
+      priceBlockHTML(num(m.pricePerTon||0), 'سعر البيع للطن')+
+      '<div id="agreedWrap">'+fldPlain('agreed','السعر المتفق عليه <em>(مبلغ مقطوع/مدد)</em>','لو فيه مبلغ مقطوع اكتبه','inputmode="decimal"')+'</div>'+
+      fldPlain('buyPt','سعر الشراء للطن','0','inputmode="decimal"')+
+    '</div>'+
+    totalsBlockHTML()+
+    noteBlockHTML()+
+    '</form>';
+  setBar('<button class="btn primary" data-act="save-load-edit" data-id="'+m.id+'">حفظ التعديل</button>'+
+         '<button class="btn ghost" data-act="del-move" data-id="'+m.id+'">حذف الحركة</button>');
+  return h;
+}
+function wireLoadEdit(m){
+  ['pt','assocKg','agreed','buyPt'].forEach(function(id){
+    var el=document.getElementById(id); if(el) el.addEventListener('input',updateLive);
+  });
+  var dEl=document.getElementById('driver');
+  if(dEl){ dEl.addEventListener('change',fillCarFromDriver); dEl.addEventListener('input',fillCarFromDriver); }
+  if(m){
+    var set=function(id,v){ var el=document.getElementById(id); if(el) el.value=v==null?'':String(v); };
+    set('farmer', m.farmer||m.person||'');
+    set('assocName', m.assocName||'');
+    set('card', m.card||'');
+    set('driver', m.driver||'');
+    set('car', m.car||'');
+    set('assocKg', m.kg||'');
+    set('agreed', m.agreed>0?m.agreed:'');
+    set('buyPt', m.buyPrice||'');
+    var nt=document.getElementById('note'); if(nt) nt.value=m.note||'';
+  }
+  updateLive();
+}
+function saveLoadEdit(id){
+  var m=moveById(id);
+  if(!m || m.kind!=='load'){ toast('الحركة مش موجودة'); return; }
+  var date=dateVal('d');
+  if(!date){ toast('اختار التاريخ'); return; }
+  var works=workPicked();
+  if(!works.length){ toast('اختار نوع الشغل'); return; }
+  var farmer=inVal('farmer'), assocName=inVal('assocName'), card=inVal('card');
+  var driver=inVal('driver'), car=inVal('car'), note=inVal('note');
+  var pt=parseNum(inVal('pt')), buyPt=parseNum(inVal('buyPt')), agreed=parseNum(inVal('agreed'));
+  var kg=parseNum(inVal('assocKg'));
+  if(!farmer){ toast('اسم المزارع مطلوب'); var feF=document.getElementById('farmer'); if(feF) feF.focus(); return; }
+  var mode=(farmer&&assocName&&card)?'khairat':'assoc';
+  if(!assocName){ toast('اكتب اسم الجمعية'); var aeF=document.getElementById('assocName'); if(aeF) aeF.focus(); return; }
+  if(!(kg>0)){ toast('اكتب الوزن'); return; }
+  if(!(pt>0) && !(agreed>0)){ toast('اكتب سعر البيع للطن أو مبلغ مقطوع'); return; }
+  var sid=(mode==='khairat')?'khairat':assocId(assocName);
+  var total=agreed>0?agreed:Math.round((kg/1000)*pt*100)/100;
+  var gid=inVal('mgroup')||m.groupId;
+  var g=groupById(gid);
+  m.date=date; m.farmer=farmer; m.assocName=assocName; m.card=card;
+  m.driver=driver; m.car=car; m.note=note;
+  m.works=works; m.work=workLabel(works);
+  m.kg=kg; m.pricePerTon=pt; m.agreed=(agreed>0?agreed:0); m.total=total;
+  m.buyPrice=buyPt; m.crewRate=pt;
+  m.supply=sid; m.supplyLabel=partyLabel(sid);
+  m.person=(mode==='khairat')?assocName:farmer;
+  m.extra=card; m.owner=farmer;
+  m.groupId=gid; m.groupName=g?(g.name):(m.groupName||'');
+  pickRemember('driver', driver); pickRemember('car', car);
+  if(driver && car){ DB.lists=DB.lists||{}; DB.lists['carOf:'+driver]=[car]; }
+  save(); go('#/group/'+gid); render(); toast('تم تعديل الحركة');
 }
 
 function viewPay(gid){
@@ -2354,7 +2498,17 @@ function reportRows(kind){
     var rg = rangeActive() ? {from:RANGE.from,to:RANGE.to} : null;
     return assocSupplies().map(function(sp){
       var a=assocStats(sp.id, rg);
-      return {key:'s:'+sp.id, kind:'assoc', sid:sp.id, label:sp.label, sub:'', gid:'', kg:a.kg,
+      var names=[], seenN={};
+      DB.moves.forEach(function(m){
+        if(m.kind!=='load') return;
+        if((m.supply||'khairat')!==sp.id) return;
+        if(rg && !inRangeR(m,rg)) return;
+        var n=(m.farmer||m.person||'').trim();
+        if(n && !seenN[n]){ seenN[n]=1; names.push(n); }
+      });
+      var sub='';
+      if(names.length){ sub=names.slice(0,2).join(' · ')+(names.length>2? ' +'+(names.length-2):''); }
+      return {key:'s:'+sp.id, kind:'assoc', sid:sp.id, label:sp.label, sub:sub, gid:'', kg:a.kg,
         amount:a.amount, paid:a.paid, exp:a.exp, rest:a.rest, count:a.loads};
     }).filter(function(r){ return r.count>0 || r.amount>0 || r.paid>0; })
       .sort(function(a,b){ return b.rest-a.rest; });
@@ -2893,7 +3047,8 @@ function updateLive(){
     var kt=document.getElementById('assocKgTons');
     if(kt) kt.textContent=tonsText(kg);
     tonsAll=kg/1000;
-    total=Math.round(tonsAll*pt*100)/100;
+    var agreedOne=parseNum((document.getElementById('agreed')||{}).value);
+    total = agreedOne>0 ? agreedOne : Math.round(tonsAll*pt*100)/100;
   } else {
     var agreed=parseNum((document.getElementById('agreed')||{}).value);
     var sum=0, sumKg=0;
@@ -2932,8 +3087,8 @@ function saveLoad(){
     if(!farmer){ toast('اكتب اسم صاحب الأرض'); var fe0=document.getElementById('farmer'); if(fe0) fe0.focus(); return; }
     if(!(pt>0)){ toast('اكتب سعر الشراء للطن'); var pe0=document.getElementById('pt'); if(pe0) pe0.focus(); return; }
   } else {
+    if(!farmer){ toast('اسم المزارع مطلوب'); var fe=document.getElementById('farmer'); if(fe) fe.focus(); return; }
     if(!assocName){ toast('اكتب اسم الجمعية'); var ae=document.getElementById('assocName'); if(ae) ae.focus(); return; }
-    if(mode!=='khairat' && !farmer){ toast('اكتب اسم المزارع'); var fe=document.getElementById('farmer'); if(fe) fe.focus(); return; }
   }
   var loadId=uid(), out=[];
   if(mode==='khairat'){
@@ -3262,8 +3417,8 @@ function viewCash(sid){
       var out=(m.dir==='out')||(!!gm && m.dir!=='in');
       var who=gm? ((m.dir==='in'?'استلام من مجموعة ':'تسليم لمجموعة ')+gm.name)
         : (m.person? ((out?'تسليم إلى ':'استلام من ')+m.person) : ((out?'تسليم إلى ':'استلام من ')+partyLabel(m.supply)));
-      return '<div class="rrow"><span class="rh"><b>'+esc(who)+'</b><span class="rr">'+money(m.amount)+'</span></span>'+
-        '<span class="rmeta">'+isoToDisp(m.date)+(gm?'':' · '+esc(partyLabel(m.supply)))+(m.note?' · '+esc(m.note):'')+' · حركة '+num(m.no||0)+'</span></div>';
+      return '<button class="rrow" data-act="edit-cash" data-id="'+m.id+'"><span class="rh"><b>'+esc(who)+'</b><span class="rr">'+money(m.amount)+'</span></span>'+
+        '<span class="rmeta">'+isoToDisp(m.date)+(gm?'':' · '+esc(partyLabel(m.supply)))+(m.note?' · '+esc(m.note):'')+' · حركة '+num(m.no||0)+' · تعديل ‹</span></button>';
     }).join('')+'</div>';
     h+='<div class="restline"><span>إجمالي النقدية</span><b>'+money(total)+'</b></div>';
   }
@@ -3274,8 +3429,8 @@ function viewCash(sid){
     h+='<div class="card rlist">'+exps.map(function(m){
       var g=m.groupId?groupById(m.groupId):null;
       var on=g? ('مجموعة '+g.name) : partyLabel(m.supply);
-      return '<div class="rrow"><span class="rh"><b>'+esc(m.desc||'مصروف')+'</b><span class="rr">'+money(m.amount)+'</span></span>'+
-        '<span class="rmeta">'+isoToDisp(m.date)+' · '+esc(on)+(m.note?' · '+esc(m.note):'')+' · حركة '+num(m.no||0)+'</span></div>';
+      return '<button class="rrow" data-act="edit-cash" data-id="'+m.id+'"><span class="rh"><b>'+esc(m.desc||'مصروف')+'</b><span class="rr">'+money(m.amount)+'</span></span>'+
+        '<span class="rmeta">'+isoToDisp(m.date)+' · '+esc(on)+(m.note?' · '+esc(m.note):'')+' · حركة '+num(m.no||0)+' · تعديل ‹</span></button>';
     }).join('')+'</div>';
     h+='<div class="restline"><span>إجمالي المصروفات</span><b>'+money(totalE)+'</b></div>';
   }
@@ -3301,6 +3456,39 @@ function saveExp(){
   pickRemember('cexpDesc', desc);
   save(); go('#/cash/'+encodeURIComponent(sup)); render(); toast('تم تسجيل المصروف');
 }
+function editCashSheet(id){
+  var m=moveById(id);
+  if(!m){ return; }
+  var isExp=(m.kind==='cexp');
+  var isPay=(m.kind==='pay');
+  openSheet('<h3>'+(isExp?'تعديل المصروف':(isPay?'تعديل الدفعة':'تعديل النقدية'))+'</h3>'+
+    '<label class="f" for="ecDate">التاريخ</label>'+
+    '<input class="inp" type="date" id="ecDate" value="'+(m.date||todayISO())+'">'+
+    (isExp? '<label class="f" for="ecDesc">الوصف</label><input class="inp" id="ecDesc" value="'+esc(m.desc||CEXP_DEFAULT)+'">' : '')+
+    '<label class="f" for="ecAmt">المبلغ <em>(ج.م)</em></label>'+
+    '<input class="inp" id="ecAmt" inputmode="decimal" value="'+esc(String(m.amount||0))+'">'+
+    '<label class="f" for="ecNote">ملاحظة <em>(اختياري)</em></label>'+
+    '<input class="inp" id="ecNote" value="'+esc(m.note||'')+'">'+
+    '<div style="display:flex;gap:10px;margin-top:14px">'+
+      '<button class="btn primary" data-act="save-cash-edit" data-id="'+m.id+'">حفظ التعديل</button>'+
+      '<button class="btn ghost" data-act="close-sheet">إلغاء</button>'+
+    '</div>'+
+    '<button class="btn danger" data-act="del-move" data-id="'+m.id+'" style="width:100%;margin-top:10px">حذف</button>');
+}
+function saveCashEdit(id){
+  var m=moveById(id);
+  if(!m){ return; }
+  var amt=parseNum((document.getElementById('ecAmt')||{}).value);
+  if(!(amt>0)){ toast('اكتب المبلغ'); return; }
+  var d=dateVal('ecDate');
+  if(!d){ toast('اختار التاريخ'); return; }
+  m.date=d; m.amount=Math.round(amt*100)/100;
+  m.note=((document.getElementById('ecNote')||{}).value||'').trim();
+  if(m.kind==='cexp') m.desc=(((document.getElementById('ecDesc')||{}).value||'').trim())||CEXP_DEFAULT;
+  if(m.kind==='pay'){ m.cash=m.amount; m.exp=0; }
+  save(); closeSheet(); render(); toast('تم التعديل');
+}
+
 function cashBalBox(rows, after, afterLbl){
   var h='<div class="card" style="padding:10px 12px;margin:12px 0 0;background:#fff;border:1px solid var(--line)">';
   rows.forEach(function(r){
@@ -3440,6 +3628,7 @@ function render(){
   else if(r.name==='assoc'){ v.innerHTML=viewAssoc(r.id); }
   else if(r.name==='assocs'){ v.innerHTML=viewAssocs(); }
   else if(r.name==='load'){ v.innerHTML=viewLoadNew(); wireLoad(); }
+  else if(r.name==='edit'){ v.innerHTML=viewLoadEdit(r.id); wireLoadEdit(moveById(r.id)); }
   else if(r.name==='pay'){ v.innerHTML=viewPay(r.id); wirePay(); }
   else if(r.name==='crews'){ v.innerHTML=viewCrews(); }
   else if(r.name==='manage') v.innerHTML=viewManage();
@@ -3511,11 +3700,8 @@ document.addEventListener('click',function(ev){
     else if(act==='del-move'){
       var m=DB.moves.filter(function(x){return x.id===id;})[0];
       if(!m) return;
-      confirmSheet('حذف الحركة', m.kind==='pay' ? 'هتشيل الدفعة دي من الحساب.' : 'هتشيل الحمولة دي من الحساب.', 'احذف', function(){
-        DB.moves=DB.moves.filter(function(x){return x.id!==id;});
-        if(!DB.del) DB.del={moves:{},groups:{}};
-        if(!DB.del.moves) DB.del.moves={};
-        DB.del.moves[id]=Date.now();
+      confirmSheet('حذف الحركة', delMoveMsg(m), 'احذف', function(){
+        delMoveWithLinks(id);
         save(); render(); toast('تم الحذف');
       }, true);
     }
@@ -3590,6 +3776,10 @@ document.addEventListener('click',function(ev){
       pickApply(PICK_KEY, pnVal);
     }
     else if(act==='save-load'){ saveLoad(); }
+    else if(act==='save-load-edit'){ saveLoadEdit(id); }
+    else if(act==='edit-move'){ go('#/edit/'+id); }
+    else if(act==='edit-cash'){ editCashSheet(id); }
+    else if(act==='save-cash-edit'){ saveCashEdit(id); }
     else if(act==='save-pay'){ savePay(id); }
     else if(act==='add-group'){
       var nm=document.getElementById('ng').value.trim();
