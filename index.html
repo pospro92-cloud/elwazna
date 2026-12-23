@@ -159,6 +159,16 @@ select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.o
 .sheet.on .panel{transform:none}
 .sheet h3{margin:0 0 4px;font-size:19px}
 .sheet p{margin:0 0 14px;color:var(--muted);font-size:14.5px}
+#updBar{
+  position:fixed;right:0;left:0;bottom:0;z-index:45;display:flex;align-items:center;justify-content:center;gap:12px;
+  background:linear-gradient(180deg,#0c2f6b,#08204a);color:#fff;border-top:3px solid #e3bf5c;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));font-weight:700;font-size:15px;
+  box-shadow:0 -6px 18px rgba(0,0,0,.18)
+}
+#updBar button{
+  background:#e3bf5c;color:#08204a;border:0;border-radius:12px;padding:8px 16px;font-family:inherit;
+  font-weight:800;font-size:15px
+}
 .toast{
   position:fixed;bottom:96px;right:50%;transform:translateX(50%) translateY(10px);z-index:80;
   background:#16211B;color:#fff;padding:12px 18px;border-radius:999px;font-size:15px;font-weight:600;
@@ -1083,6 +1093,77 @@ function setTop(opts){
   window.__lastRoute=__r; window.__lastTitle=__t;
 }
 
+/* ===== تحديث تلقائي: البرنامج بيجيب النسخة الجديدة لوحده من غير ما حد يدوس ===== */
+var UPD_PENDING=false, UPD_RELOADING=false, UPD_BAR=false;
+function updBusyTyping(){
+  var ids=['loadForm','cashForm','expForm','payForm'];
+  for(var i=0;i<ids.length;i++){
+    var f=document.getElementById(ids[i]);
+    if(!f) continue;
+    var els=f.querySelectorAll('input,textarea');
+    for(var j=0;j<els.length;j++){
+      var el=els[j];
+      if(el.type==='date') continue;
+      if(String(el.value||'').trim()) return true;
+    }
+  }
+  var sh=document.getElementById('sheet');
+  if(sh && sh.classList.contains('on')) return true;
+  return false;
+}
+function showUpdBar(){
+  if(document.getElementById('updBar')) return;
+  UPD_BAR=true;
+  var d=document.createElement('div');
+  d.id='updBar';
+  d.innerHTML='<span>فيه نسخة جديدة</span><button type="button" id="updBtn">تحديث</button>';
+  document.body.appendChild(d);
+  /* نقعد الشريط فوق شريط الأزرار السفلي عشان ميتغطّاش زرار الحفظ */
+  try{
+    var bb=document.getElementById('bottombar');
+    var bh=bb? Math.round(bb.getBoundingClientRect().height) : 0;
+    if(bh>0) d.style.bottom=bh+'px';
+  }catch(e){}
+  var btn=document.getElementById('updBtn');
+  if(btn) btn.addEventListener('click', function(){ doAppRefresh(); });
+}
+function hideUpdBar(){
+  var d=document.getElementById('updBar');
+  if(d && d.parentNode) d.parentNode.removeChild(d);
+  UPD_BAR=false;
+}
+function updApplyIfSafe(){
+  if(!UPD_PENDING || UPD_RELOADING) return;
+  if(updBusyTyping()){ showUpdBar(); return; }
+  UPD_RELOADING=true;
+  hideUpdBar();
+  location.reload();
+}
+function updCheck(){
+  try{
+    if(!navigator.serviceWorker || !navigator.serviceWorker.getRegistration) return;
+    navigator.serviceWorker.getRegistration().then(function(reg){
+      if(reg && reg.update){ try{ reg.update().catch(function(){}); }catch(e){} }
+      if(reg && reg.waiting){ UPD_PENDING=true; updApplyIfSafe(); }
+    }).catch(function(){});
+  }catch(e){}
+}
+function initAutoUpdate(){
+  if(!('serviceWorker' in navigator)) return;
+  var hadController=!!navigator.serviceWorker.controller;
+  try{
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if(!hadController){ hadController=true; return; }   /* أول تثبيت مش تحديث */
+      UPD_PENDING=true;
+      updApplyIfSafe();
+    });
+  }catch(e){}
+  updCheck();
+  setInterval(updCheck, 60000);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible'){ updCheck(); updApplyIfSafe(); } });
+  window.addEventListener('focus', function(){ updCheck(); });
+  window.addEventListener('online', updCheck);
+}
 /* زرار التحديث: بيجيب أحدث نسخة من السيرفر (service worker + ملفات) وبعدين يعيد تحميل البرنامج */
 function doAppRefresh(){
   toast('بيحدّث...');
@@ -4310,7 +4391,7 @@ render();
 })();
 </script>
 <script>
-if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
+if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').then(function(){ initAutoUpdate(); }).catch(function(){}); }); }
 </script>
 </body>
 </html>
