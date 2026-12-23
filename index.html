@@ -466,6 +466,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
+    <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
   <main id="view"></main>
@@ -1082,6 +1083,33 @@ function setTop(opts){
   window.__lastRoute=__r; window.__lastTitle=__t;
 }
 
+/* زرار التحديث: بيجيب أحدث نسخة من السيرفر (service worker + ملفات) وبعدين يعيد تحميل البرنامج */
+function doAppRefresh(){
+  toast('بيحدّث...');
+  var btn=document.getElementById('refreshBtn');
+  if(btn){ btn.disabled=true; btn.style.opacity='.5'; }
+  var done=false;
+  function reloadNow(){ if(done) return; done=true; location.reload(); }
+  try{
+    if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
+      navigator.serviceWorker.getRegistration().then(function(reg){
+        if(!reg) return reloadNow();
+        var u;
+        try{ u=reg.update(); }catch(e){ return reloadNow(); }
+        Promise.resolve(u).then(function(){
+          var w=reg.waiting||reg.installing;
+          if(w && w.state!=='activated'){
+            try{ w.addEventListener('statechange', function(){ if(w.state==='activated') reloadNow(); }); }catch(e){}
+          }
+          setTimeout(reloadNow, 700);
+        }).catch(reloadNow);
+        setTimeout(reloadNow, 4000);
+      }).catch(reloadNow);
+    } else {
+      setTimeout(reloadNow, 300);
+    }
+  }catch(e){ reloadNow(); }
+}
 /* الباك أب المحلي (ملف النسخة + النسخة التلقائية) للأدمن بس */
 function isAdm(){
   try{ var x=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); return !!(x&&x.admin); }catch(e){ return false; }
@@ -3904,6 +3932,7 @@ document.addEventListener('click',function(ev){
   }
   if(ev.target.id==='backBtn'){ if(history.length>1) history.back(); else go('#/'); }
   else if(ev.target.id==='manageBtn'){ go('#/manage'); }
+  else if(ev.target.id==='refreshBtn'){ doAppRefresh(); }
 });
 document.addEventListener('change',function(ev){
   if(ev.target.id==='afrom'||ev.target.id==='ato'){
