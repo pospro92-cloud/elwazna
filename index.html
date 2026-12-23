@@ -2953,6 +2953,8 @@ function viewReports(){
 function wireReports(){
   var q=document.getElementById('repq');
   if(q) q.addEventListener('input',function(){ REP_Q=q.value; renderKeep(); });
+  var eq=document.getElementById('expq');
+  if(eq) eq.addEventListener('input',function(){ EXP_Q=eq.value; renderKeep(); });
   var f=document.getElementById('rfrom'), tt=document.getElementById('rto');
   function isoOf(el){
     var v=(el&&el.value||'').trim();
@@ -3054,10 +3056,11 @@ function expensesText(){
     var gs=DB.groups.filter(function(g){ return supplyOfGroup(g.id)===sp.id; });
     var due=0,kg=0,cash=0,exp=0;
     gs.forEach(function(g){ var gt=groupRangeTotals(g.id, range); due+=gt.due; kg+=gt.kg; cash+=gt.cash; exp+=gt.exp; });
-    due=Math.round(due*100)/100; cash=Math.round((cash+(a.personCash||0))*100)/100; exp=Math.round((exp+(a.assocExp||0))*100)/100;
+    due=Math.round(due*100)/100; cash=Math.round(cash*100)/100; exp=Math.round(exp*100)/100;
     L.push('*'+sp.label+'*');
     L.push('الوزن '+tonsText(kg)+' · إجمالي المجموعات '+money(due)+' · المستلم '+money(cash)+(exp>0?' · مصروفات '+money(exp):''));
-    L.push('الباقي للمجموعات '+money(Math.round((due-cash-exp)*100)/100)+' · البيع للجمعية '+money(a.amount)+' · الباقي عليها '+money(a.rest));
+    L.push('الباقي للمجموعات '+money(Math.round((due-cash-exp)*100)/100)+' · البيع للجمعية '+money(a.amount)+
+      ((a.personCash||0)>0? ' · نقدية على الجهة '+money(a.personCash):'')+' · الباقي عليها '+money(a.rest));
     gs.forEach(function(g){
       var gt=groupRangeTotals(g.id, range);
       L.push('— '+g.name+': إجمالي '+money(gt.due)+' · مستلم '+money(gt.cash)+' · الباقي '+money(gt.rest));
@@ -3094,6 +3097,7 @@ function groupRangeTotals(gid, range){
   t.rest=Math.round((t.due-t.cash-t.exp)*100)/100;
   return t;
 }
+var EXP_Q='';
 function viewExpenses(){
   setTop({title:'تقارير الجمعيات', sub:'حسابات الجمعيات من داخل المجموعات', back:true, noMenu:true});
   var keepAssoc=ASSOC; ASSOC='';
@@ -3115,8 +3119,22 @@ function viewExpenses(){
     '</div>'+
     '<div class="hint" style="margin-bottom:0">الفترة: '+esc(rangeLabel())+'</div>'+
   '</div>'+
+  '<div class="card" style="padding:14px 16px;margin-top:10px">'+
+    '<label class="f" style="margin-top:0" for="expq">بحث بالاسم</label>'+
+    '<input class="inp" id="expq" placeholder="اكتب اسم المزارع أو الجمعية" value="'+esc(EXP_Q||'')+'">'+
+    '<div class="hint" style="margin:8px 0 0">لو كتبت اسم مزارع، بتشوف جمعيته وحركاته بس.</div>'+
+  '</div>'+
   '<div class="sec"><h2>الجمعيات</h2><span class="muted" style="font-size:13.5px">'+esc(rangeLabel())+'</span></div>';
-  assocSupplies().forEach(function(sp){
+  var __q=String(EXP_Q||'').trim();
+  var __list=assocSupplies().filter(function(sp){
+    if(!__q) return true;
+    if(String(sp.label||'').indexOf(__q)>=0) return true;
+    return assocFarmerNames(sp.id, range).some(function(n){ return n.indexOf(__q)>=0; });
+  });
+  if(!__list.length){
+    h+='<div class="card empty"><b>مفيش نتايج</b>مفيش جمعية أو مزارع بالاسم ده في الفترة دي.</div>';
+  }
+  __list.forEach(function(sp){
     var a=assocStats(sp.id, range);
     var gs=DB.groups.filter(function(g){ return supplyOfGroup(g.id)===sp.id; });
     var col=partyColor(sp.id);
@@ -3127,8 +3145,10 @@ function viewExpenses(){
       var gt=groupRangeTotals(g.id, range); gtot[g.id]=gt;
       sm.loads+=gt.loads; sm.kg+=gt.kg; sm.due+=gt.due; sm.cash+=gt.cash; sm.exp+=gt.exp;
     });
-    sm.cash=Math.round((sm.cash+(a.personCash||0))*100)/100;
-    sm.exp=Math.round((sm.exp+(a.assocExp||0))*100)/100;
+    /* «المستلم» هنا نقدية المجموعات بس. نقدية الأشخاص على الجهة ومصروفات الجهة
+       بتتحسب في حساب الجهة نفسه (البيع للجمعية / الباقي عليها) عشان الأرقام تطابق شاشة التقارير */
+    sm.assocCash=Math.round((a.cash||0)*100)/100;   /* a.cash أصلاً فيه نقدية الحركات + نقدية الأشخاص */
+    sm.assocExp=Math.round((a.assocExp||0)*100)/100;
     ['due','kg'].forEach(function(k){ sm[k]=Math.round(sm[k]*100)/100; });
     sm.rest=Math.round((sm.due-sm.cash-sm.exp)*100)/100;
     h+='<div class="card" style="padding:14px 16px;margin-bottom:10px">'+
@@ -3137,11 +3157,16 @@ function viewExpenses(){
         '<div><span>الحركات</span><b>'+num(sm.loads)+'</b></div>'+
         '<div><span>الوزن</span><b>'+kgText(sm.kg)+'</b></div>'+
         '<div><span>إجمالي المجموعات</span><b>'+money(sm.due)+'</b></div>'+
-        '<div><span>المستلم</span><b>'+money(sm.cash)+'</b></div>'+
-        (sm.exp>0? '<div><span>مصروفات</span><b>'+money(sm.exp)+'</b></div>':'')+
+        '<div><span>المستلم من المجموعات</span><b>'+money(sm.cash)+'</b></div>'+
+        (sm.exp>0? '<div><span>مصروفات المجموعات</span><b>'+money(sm.exp)+'</b></div>':'')+
         '<div><span>الباقي للمجموعات</span><b style="color:'+(sm.rest>0?'var(--owed)':'var(--cash)')+'">'+money(sm.rest)+'</b></div>'+
       '</div>'+
-      '<div class="restline" style="margin-top:10px"><span>البيع للجمعية · الباقي عليها</span><b style="font-size:15px">'+money(a.amount)+' · '+money(a.rest)+'</b></div>';
+      '<div class="kv" style="margin:0;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px">'+
+        '<div><span>البيع للجمعية</span><b>'+money(a.amount)+'</b></div>'+
+        (sm.assocCash>0? '<div><span>نقدية مستلمة على الجهة</span><b>'+money(sm.assocCash)+'</b></div>':'')+
+        (sm.assocExp>0? '<div><span>مصروفات على الجهة</span><b>'+money(sm.assocExp)+'</b></div>':'')+
+        '<div><span>الباقي عليها</span><b style="color:'+(a.rest>0?'var(--owed)':'var(--cash)')+'">'+money(a.rest)+'</b></div>'+
+      '</div>';
     if(gs.length){
       h+='<div class="rlist" style="margin-top:10px;border-top:1px dashed var(--line);padding-top:4px">'+gs.map(function(g){
         var gt=gtot[g.id]||groupRangeTotals(g.id, range);
@@ -3798,6 +3823,7 @@ function renderKeep(){
 }
 function render(){
   var r=route(), v=document.getElementById('view');
+  setBar('');
   if(r.name==='home') v.innerHTML=viewHome();
   else if(r.name==='group'){ v.innerHTML=viewGroup(r.id); }
   else if(r.name==='assoc'){ v.innerHTML=viewAssoc(r.id); }
