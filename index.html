@@ -582,6 +582,8 @@ function migrateMoves(list){
       m.supply=assocId(an);
     }
     if(!m.supply) m.supply='khairat';
+    /* «شامل» لوحدها بدل «شامل (كسر + نظافة + شحن)» في الحركات القديمة */
+    if(m.kind==='load' && m.work==='شامل (كسر + نظافة + شحن)') m.work='شامل';
     /* الأكل والشرب بقت مطاهي */
     if(m.kind==='cexp' && (m.desc==='الأكل والشرب' || m.desc==='أكل')) m.desc='مطاهي';
   });
