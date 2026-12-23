@@ -478,7 +478,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.5.5</span>
+    <span class="vertag" id="verTag">v1.5.4</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -3071,8 +3071,13 @@ function expensesText(){
     gs.forEach(function(g){ var gt=groupRangeTotals(g.id, range); due+=gt.due; kg+=gt.kg; cash+=gt.cash; exp+=gt.exp; });
     due=Math.round(due*100)/100; cash=Math.round(cash*100)/100; exp=Math.round(exp*100)/100;
     L.push('*'+sp.label+'*');
-    L.push('الوزن '+tonsText(kg)+' · البيع للجمعية '+money(a.amount)+
-      ((a.personCash||0)>0? ' · نقدية مستلمة على الجهة '+money(a.personCash):'')+' · الباقي عليها '+money(a.rest));
+    L.push('الوزن '+tonsText(kg)+' · إجمالي المجموعات '+money(due)+' · المستلم '+money(cash)+(exp>0?' · مصروفات '+money(exp):''));
+    L.push('الباقي للمجموعات '+money(Math.round((due-cash-exp)*100)/100)+' · البيع للجمعية '+money(a.amount)+
+      ((a.personCash||0)>0? ' · نقدية على الجهة '+money(a.personCash):'')+' · الباقي عليها '+money(a.rest));
+    gs.forEach(function(g){
+      var gt=groupRangeTotals(g.id, range);
+      L.push('— '+g.name+': إجمالي '+money(gt.due)+' · مستلم '+money(gt.cash)+' · الباقي '+money(gt.rest));
+    });
     L.push('');
   });
   L.push('*مصروفات الجمعيات*');
@@ -3170,10 +3175,14 @@ function viewExpenses(){
     });
     h+='<div class="card" style="padding:14px 16px;margin-bottom:10px">'+
       '<div style="font-weight:800;font-size:15.5px;color:'+col+';margin-bottom:8px">'+esc(sp.label)+'</div>'+
-
+      (missN? '<div class="hint" style="margin:0 0 8px;color:#B3261E;font-weight:700">'+num(missN)+' حركة من غير سعر شراء — قيمتها للمجموعة محسوبة صفر لحد ما تكتب سعر الشراء في تعديل الحركة.</div>':'')+
       '<div class="kv" style="margin:0">'+
         '<div><span>الحركات</span><b>'+num(sm.loads)+'</b></div>'+
         '<div><span>الوزن</span><b>'+kgText(sm.kg)+'</b></div>'+
+        '<div><span>إجمالي المجموعات</span><b>'+money(sm.due)+'</b></div>'+
+        '<div><span>المستلم من المجموعات</span><b>'+money(sm.cash)+'</b></div>'+
+        (sm.exp>0? '<div><span>مصروفات المجموعات</span><b>'+money(sm.exp)+'</b></div>':'')+
+        '<div><span>الباقي للمجموعات</span><b style="color:'+(sm.rest>0?'var(--owed)':'var(--cash)')+'">'+money(sm.rest)+'</b></div>'+
       '</div>'+
       '<div class="kv" style="margin:0;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px">'+
         '<div><span>البيع للجمعية</span><b>'+money(a.amount)+'</b></div>'+
@@ -3181,6 +3190,16 @@ function viewExpenses(){
         (sm.assocExp>0? '<div><span>مصروفات على الجهة</span><b>'+money(sm.assocExp)+'</b></div>':'')+
         '<div><span>الباقي عليها</span><b style="color:'+(a.rest>0?'var(--owed)':'var(--cash)')+'">'+money(a.rest)+'</b></div>'+
       '</div>';
+    if(gs.length){
+      h+='<div class="rlist" style="margin-top:10px;border-top:1px dashed var(--line);padding-top:4px">'+gs.map(function(g){
+        var gt=gtot[g.id]||groupRangeTotals(g.id, range);
+        return '<button class="rrow" data-act="open-group" data-id="'+g.id+'">'+
+          '<span class="rh"><b>'+esc(g.name)+'</b><span class="rr">'+money(gt.rest)+'</span></span>'+
+          '<span class="rmeta">'+tonsText(gt.kg)+' · إجمالي '+money(gt.due)+' · مستلم '+money(gt.cash)+(gt.exp>0?' · مصروفات '+money(gt.exp):'')+'</span></button>';
+      }).join('')+'</div>';
+    } else {
+      h+='<div class="hint" style="margin:10px 0 0">مفيش مجموعات على الجهة دي.</div>';
+    }
     h+='</div>';
   });
   h+='<div class="sec"><h2>مصروفات الجمعيات</h2><span class="muted" style="font-size:13.5px">'+esc(rangeLabel())+'</span></div>';
