@@ -1612,7 +1612,8 @@ function viewGroup(id){
   '</div>';
   html+='<div class="hint">قيمة العمل = وزن المجموعة × سعر طنها، ناقص المصروفات والنقدية اللي سلّمتها للمجموعة.</div>';
   var backSid=supplyOfGroup(id);
-  html+='<div class="sec"><h2>الحركات</h2><a href="#/load/'+encodeURIComponent(backSid)+'/'+id+'">+ حمولة</a></div>';
+  html+='<div class="sec"><h2>الحركات</h2><a href="#/load/'+encodeURIComponent(backSid)+'/'+id+'">+ حمولة</a></div>'+
+    '<div class="hint" style="margin:-2px 0 8px">عايز تعدّل حركة؟ دوس <b style="color:var(--green)">✎</b> على الحركة. عايز تمسحها؟ دوس <b>×</b> — البرنامج هيسألك تأكيد الأول.</div>';
   if(!ms.length){
     html+='<div class="card empty"><b>لسه مفيش حركات</b>سجّل أول حمولة للمجموعة دي من الزرار اللي تحت.</div>';
   } else {
@@ -1872,24 +1873,30 @@ function delMoveWithLinks(id){
 }
 function delMoveMsg(m){
   var who=(m.farmer||m.person||m.owner||'').trim();
+  var linked=linkedMovesOf(m.id), linkedAmt=0;
+  linked.forEach(function(k){ linkedAmt+=(k.amount||k.cash||0); });
+  var linkedTxt = linked.length
+    ? ('، ومعاها '+num(linked.length)+' قيد نقدية/مصروف مربوط بيها بإجمالي '+money(Math.round(linkedAmt*100)/100))
+    : '';
   if(m.kind==='load'){
     var extra=[];
     if((m.cash||0)>0) extra.push('تسليم النقدية المسجل عليها '+money(m.cash));
     if((m.exp||0)>0) extra.push('المصروف المسجل عليها '+money(m.exp));
     var g=groupById(m.groupId);
     return 'هتشيل الحمولة دي من الحساب'+
-      (extra.length? ('، ومعاها '+extra.join(' و')+' — مش هيبقى فيه قيد نقدي معلّق عليها') : '')+
+      (extra.length? ('، ومعاها '+extra.join(' و')) : '')+linkedTxt+
+      ' — مش هيبقى فيه قيد نقدي معلّق عليها'+
       '، وهتتخصم من وزن '+(who||'المزارع')+' ومن كشف '+(g?g.name:'المجموعة')+' وكشف الجمعية والتقارير وصافي الربح.';
   }
   if(m.kind==='pay' || m.kind==='cash'){
     var gm=m.groupId?groupById(m.groupId):null;
     return 'هتشيل قيد النقدية ده ('+money(m.cash!=null?m.cash:(m.amount||0))+') من الخزنة ومن كشف '+
-      (gm? gm.name : (who||partyLabel(m.supply)))+'، والباقي هيتحدّث لوحده.';
+      (gm? gm.name : (who||partyLabel(m.supply)))+linkedTxt+'، والباقي هيتحدّث لوحده.';
   }
   if(m.kind==='cexp'){
     var gm2=m.groupId?groupById(m.groupId):null;
     return 'هتشيل المصروف ده ('+money(m.amount||0)+') من الحساب ومن مصروفات '+
-      (gm2? gm2.name : (who||partyLabel(m.supply)))+' في النقدية، ومفيش حاجة هتفضل معلّقة.';
+      (gm2? gm2.name : (who||partyLabel(m.supply)))+' في النقدية'+linkedTxt+'، ومفيش حاجة هتفضل معلّقة.';
   }
   return 'هتشيل الحركة دي من الحساب.';
 }
