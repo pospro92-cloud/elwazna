@@ -478,7 +478,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.5.1</span>
+    <span class="vertag" id="verTag">v1.5.2</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -2878,7 +2878,9 @@ function viewReports(){
   '</div>'+
   '<div class="chips rep-tabs" style="margin-top:14px">'+REP_KINDS.map(function(k){
     return '<button class="chip'+(REP_KIND===k[0]?' on':'')+'" data-act="rep-tab" data-rep="'+k[0]+'">'+k[1]+'</button>';
-  }).join('')+'</div>'+
+  }).join('')+
+  '<button class="chip" data-act="go-expenses" style="border-style:dashed">تقارير الجمعيات ‹</button>'+
+  '</div>'+
   '<div class="stats">'+
     '<div class="stat"><div class="k">عدد الحركات</div><div class="v">'+num(t.count)+'</div></div>'+
     '<div class="stat"><div class="k">إجمالي المبلغ</div><div class="v">'+money(t.amount)+'</div></div>'+
@@ -3110,7 +3112,7 @@ function groupRangeTotals(gid, range){
 }
 var EXP_Q='';
 function viewExpenses(){
-  setTop({title:'تقارير الجمعيات', sub:'حسابات الجمعيات من داخل المجموعات', back:true, noMenu:true});
+  setTop({title:'تقارير الجمعيات', sub:'حسابات الجمعيات والمصروفات', back:true, noMenu:true});
   var keepAssoc=ASSOC; ASSOC='';
   var rows=expenseRows(), tot=expensesTotal(rows), today=todayISO();
   ASSOC=keepAssoc;
@@ -3896,6 +3898,7 @@ document.addEventListener('click',function(ev){
     else if(act==='new-cexp'){ go('#/cexp/'+id); }
     else if(act==='new-cash'){ go('#/cash/'+(id||'')); }
     else if(act==='save-cash'){ saveCashName(); }
+    else if(act==='go-expenses'){ go('#/expenses'); }
     else if(act==='assoc-clear'){ ASSOC_Q=''; ASSOC_FROM=''; ASSOC_TO=''; render(); }
     else if(act==='cash-kind'){ CASHKIND=el.getAttribute('data-kind')||'farmer'; CASHTARGET=(CASHKIND==='crew')?'crew':((CASHKIND==='assoc')?'assoc':'person'); CASHDIR=(CASHKIND==='crew')?'out':'in'; render(); }
     else if(act==='save-exp'){ saveExp(); }
