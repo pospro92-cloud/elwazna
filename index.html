@@ -35,6 +35,8 @@ body{
 .brand{display:flex;flex-direction:column;flex:1;min-width:0}
 .brand b{font-size:21px;letter-spacing:-.2px}
 .brand span{font-size:13px;color:var(--muted);margin-top:-2px}
+.vertag{font-size:11.5px;font-weight:800;letter-spacing:.3px;color:#e3bf5c;background:rgba(0,0,0,.18);
+  border:1px solid rgba(227,191,92,.55);border-radius:999px;padding:3px 8px;white-space:nowrap;direction:ltr}
 .iconbtn{
   width:44px;height:44px;flex:0 0 44px;border-radius:12px;border:1px solid var(--line);
   background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;
@@ -476,6 +478,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
+    <span class="vertag" id="verTag">v1.5.0</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -903,11 +906,11 @@ function moveProfit(m){
 }
 function crewRateOf(m){
   if(m.kind!=='load') return 0;
-  /* جمعية وادي الخيرات مالهاش مجموعات: قيمة الحركة هي قيمة التوريد نفسها */
-  if((m.supply||'khairat')==='khairat') return m.pricePerTon||0;
+  /* المجموعة بتتحاسب بسعر الشراء بس. مفيش سعر شراء → صفر، ومش بنستلف سعر البيع */
   if(m.buyPrice>0) return m.buyPrice;
-  return m.pricePerTon||0;
+  return 0;
 }
+function crewRateMissing(m){ return m.kind==='load' && !(m.buyPrice>0); }
 function crewDueOf(m){
   if(m.kind!=='load') return 0;
   return Math.round(((m.kg||0)/1000)*crewRateOf(m)*100)/100;
@@ -1170,26 +1173,33 @@ function doAppRefresh(){
   var btn=document.getElementById('refreshBtn');
   if(btn){ btn.disabled=true; btn.style.opacity='.5'; }
   var done=false;
-  function reloadNow(){ if(done) return; done=true; location.reload(); }
-  try{
-    if(navigator.serviceWorker && navigator.serviceWorker.getRegistration){
-      navigator.serviceWorker.getRegistration().then(function(reg){
-        if(!reg) return reloadNow();
-        var u;
-        try{ u=reg.update(); }catch(e){ return reloadNow(); }
-        Promise.resolve(u).then(function(){
-          var w=reg.waiting||reg.installing;
-          if(w && w.state!=='activated'){
-            try{ w.addEventListener('statechange', function(){ if(w.state==='activated') reloadNow(); }); }catch(e){}
-          }
-          setTimeout(reloadNow, 700);
-        }).catch(reloadNow);
-        setTimeout(reloadNow, 4000);
-      }).catch(reloadNow);
-    } else {
-      setTimeout(reloadNow, 300);
-    }
-  }catch(e){ reloadNow(); }
+  /* بنعيد التحميل بباراميتر جديد عشان المتصفح مايجيبش نسخة قديمة من الكاش بتاعه */
+  function reloadNow(){
+    if(done) return; done=true;
+    var base=location.pathname||'/index.html';
+    var q='?u='+Date.now();
+    try{ location.replace(base+q+(location.hash||'')); }
+    catch(e){ location.reload(); }
+  }
+  /* الترتيب: حدّث الـservice worker → امسح الكاش → افصل الـservice worker → حمّل من جديد */
+  function hardRefresh(){
+    var regP = (navigator.serviceWorker && navigator.serviceWorker.getRegistration)
+      ? navigator.serviceWorker.getRegistration().catch(function(){ return null; })
+      : Promise.resolve(null);
+    regP.then(function(reg){
+      var upd = (reg && reg.update) ? Promise.resolve(reg.update()).catch(function(){}) : Promise.resolve();
+      return upd.then(function(){
+        var ks = (window.caches && caches.keys) ? caches.keys().catch(function(){ return []; }) : Promise.resolve([]);
+        return ks.then(function(keys){
+          return Promise.all((keys||[]).map(function(k){ return caches.delete(k).catch(function(){}); }));
+        });
+      }).then(function(){
+        if(reg && reg.unregister) return reg.unregister().catch(function(){});
+      });
+    }).then(reloadNow).catch(reloadNow);
+    setTimeout(reloadNow, 6000);   /* شبكة أمان: مانفضلش معلقين */
+  }
+  hardRefresh();
 }
 /* الباك أب المحلي (ملف النسخة + النسخة التلقائية) للأدمن بس */
 function isAdm(){
@@ -1626,7 +1636,8 @@ function viewGroup(id){
           '<span class="rr">'+money(crewDueOf(m))+'</span>'+
           '<button class="del" data-act="edit-move" data-id="'+m.id+'" aria-label="تعديل الحركة" style="color:var(--green);font-size:15px">✎</button>'+
           '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></span>'+
-          '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(crewRateOf(m))+' · حركة '+num(m.no||0)+(m.owner?' · من '+esc(m.owner):'')+'</span></div>';
+          '<span class="rmeta">'+kgText(m.kg||0)+' × '+money(crewRateOf(m))+' · حركة '+num(m.no||0)+(m.owner?' · من '+esc(m.owner):'')+
+            (crewRateMissing(m)? ' · <b style="color:#B3261E">مفيش سعر شراء — اكتبه في تعديل الحركة</b>':'')+'</span></div>';
       } else if(m.kind==='pay' || m.kind==='cash'){
         var __in=(m.kind==='cash' && m.dir==='in');
         html+='<div class="rrow"><span class="rh"><b>'+(__in?'استلام نقدية':'تسليم نقدية')+'</b><span class="rr">'+money(m.cash!=null?m.cash:(m.amount||0))+'</span>'+
@@ -3151,8 +3162,18 @@ function viewExpenses(){
     sm.assocExp=Math.round((a.assocExp||0)*100)/100;
     ['due','kg'].forEach(function(k){ sm[k]=Math.round(sm[k]*100)/100; });
     sm.rest=Math.round((sm.due-sm.cash-sm.exp)*100)/100;
+    var missN=0;
+    gs.forEach(function(g){
+      DB.moves.forEach(function(m){
+        if(m.groupId!==g.id) return;
+        if(m.kind!=='load') return;
+        if(range && !inRangeR(m,range)) return;
+        if(crewRateMissing(m)) missN++;
+      });
+    });
     h+='<div class="card" style="padding:14px 16px;margin-bottom:10px">'+
       '<div style="font-weight:800;font-size:15.5px;color:'+col+';margin-bottom:8px">'+esc(sp.label)+'</div>'+
+      (missN? '<div class="hint" style="margin:0 0 8px;color:#B3261E;font-weight:700">'+num(missN)+' حركة من غير سعر شراء — قيمتها للمجموعة محسوبة صفر لحد ما تكتب سعر الشراء في تعديل الحركة.</div>':'')+
       '<div class="kv" style="margin:0">'+
         '<div><span>الحركات</span><b>'+num(sm.loads)+'</b></div>'+
         '<div><span>الوزن</span><b>'+kgText(sm.kg)+'</b></div>'+
