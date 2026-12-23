@@ -736,7 +736,7 @@ function supplyById(id){ return {id:id, label:partyLabel(id), person:'اسم ا�
 function assocOf(id){ return {id:id, label:partyLabel(id)}; }
 /* كل الجهات: وادي الخيرات + أراضي الملاك + كل جمعية اتكتبت في الحركات */
 function allSupplies(){
-  var out=[{id:'khairat',label:KHAIRAT_LABEL},{id:'amlk',label:AMLK_LABEL}];
+  var out=[{id:'khairat',label:KHAIRAT_LABEL}];
   var seen={'khairat':1,'amlk':1}, extra=[];
   DB.moves.forEach(function(m){
     if(m.kind!=='load') return;
@@ -745,15 +745,19 @@ function allSupplies(){
     seen[sid]=1; extra.push({id:sid,label:partyLabel(sid)});
   });
   extra.sort(function(a,b){ return String(a.label).localeCompare(String(b.label),'ar'); });
+  /* أراضي الملاك اتشالت كجهة خلاص: مفيش شراء منفصل، سعر الشراء جوه الحركة نفسها.
+     حركاتها القديمة ليها بلوك عرض لوحده في شاشة الجهات، ومش جمعية. */
   return out.concat(extra);
 }
 function assocSupplies(){ return allSupplies().filter(function(s){ return !isBuySide(s.id); }); }
 var WORKS=['كسر','نظافة','شحن'];
-var DEFAULT_WORK='شامل (كسر + نظافة + شحن)';
+var DEFAULT_WORK='شامل (كسر + نظافة + شحن)';   /* القيمة القديمة المحفوظة في الحركات القديمة */
+var WORK_ALL_LABEL='شامل';
 function workLabel(list){
   list = list || [];
   if(!list.length) return '';
-  if(list.length===WORKS.length) return DEFAULT_WORK;
+  /* التلاتة مع بعض = كلمة «شامل» لوحدها */
+  if(list.length===WORKS.length) return WORK_ALL_LABEL;
   return list.join(' + ');
 }
 function workAll(list){
@@ -1083,14 +1087,17 @@ function isAdm(){
 function viewHome(){
   setTop({title:'الوزنة', flat:false, noMenu:false});
   var __np=netProfit(), profit=__np.net, owedAssoc=0, owedOwners=0;
-  allSupplies().forEach(function(sp){
-    var t=assocStats(sp.id);
-    if(isBuySide(sp.id)) owedOwners+=t.rest; else owedAssoc+=t.rest;
+  assocSupplies().forEach(function(sp){
+    owedAssoc+=assocStats(sp.id).rest;
   });
+  /* حركات الشراء القديمة (أراضي الملاك) — للعرض بس */
+  if(DB.moves.some(function(m){ return m.kind==='load' && m.supply==='amlk'; })){
+    owedOwners=assocStats('amlk').rest;
+  }
   var html='<div class="card totalcard">'+
     '<div class="lbl">صافي الربح</div>'+
     '<div class="big" style="direction:ltr;text-align:right">'+money(profit)+'</div>'+
-    '<div class="sub">الباقي عند الجمعيات: '+money(owedAssoc)+' · مستحق لأراضي الملاك: '+money(owedOwners)+'</div>'+
+    '<div class="sub">الباقي عند الجمعيات: '+money(owedAssoc)+(owedOwners?' · مستحق لأصحاب الأرض (حركات قديمة): '+money(owedOwners):'')+'</div>'+
     '<div class="sub" style="margin-top:6px;font-size:13px;opacity:.85">بيع '+money(__np.sell)+' − شراء '+money(__np.buy)+' − مصروفات '+money(__np.exp)+'</div>'+
   '</div>';
   if(!storageOK){
@@ -1108,7 +1115,7 @@ function viewHome(){
     '<a class="mbtn mb3" href="#/reports" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><path d="M4 19V11M10 19V5M16 19v-6M22 19H2"/></svg></span><span><b>التقارير</b><small>المزارعين · الجمعيات · البطاقات · الربح</small></span></a>'+
     '<a class="mbtn mb4" href="#/crews" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/></svg></span><span><b>المجموعات</b><small>كشف كل مجموعة والمتبقي لها</small></span></a>'+
     '<a class="mbtn mb5" href="#/expenses" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span><b>تقارير الجمعيات</b><small>حسابات الجمعيات والمصروفات</small></span></a>'+
-    '<a class="mbtn mb6" href="#/assocs" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><path d="M4 21V8l8-4 8 4v13"/><path d="M9 21v-6h6v6"/></svg></span><span><b>الجهات</b><small>الجمعيات وأراضي الملاك</small></span></a>'+
+    '<a class="mbtn mb6" href="#/assocs" style="text-decoration:none"><span class="mi"><svg viewBox="0 0 24 24"><path d="M4 21V8l8-4 8 4v13"/><path d="M9 21v-6h6v6"/></svg></span><span><b>الجهات</b><small>كل الجمعيات</small></span></a>'+
     '<button class="mbtn mbx" data-act="acct-logout"><span class="mi"><svg viewBox="0 0 24 24"><path d="M15 17l5-5-5-5"/><path d="M20 12H9"/><path d="M12 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6"/></svg></span><span><b>خروج</b><small>تسجيل الخروج من الحساب</small></span></button>'+
   '</div>';
   setBar('');
@@ -1247,8 +1254,8 @@ function viewAssoc(sid){
 
 /* ===== شاشة الجهات ===== */
 function viewAssocs(){
-  setTop({title:'الجهات', sub:'الجمعيات وأراضي الملاك', back:true, noMenu:true});
-  var list=allSupplies();
+  setTop({title:'الجهات', sub:'الجمعيات الزراعية', back:true, noMenu:true});
+  var list=assocSupplies();
   var h='';
   h+='<div class="card empty" style="margin-bottom:12px"><b>الجمعيات مفتوحة</b>أي اسم جمعية تكتبه في الحركة هيظهر هنا لوحده بالاسم ده.</div>';
   h+='<div class="glist">'+list.map(function(sp){
@@ -1263,6 +1270,24 @@ function viewAssocs(){
       '</div>'+
     '</div>';
   }).join('')+'</div>';
+  /* حركات الشراء القديمة (أراضي الملاك) — للعرض بس، ومش جمعية ولا بتدخل في الربح */
+  var legacy=DB.moves.filter(function(m){ return m.kind==='load' && m.supply==='amlk'; });
+  if(legacy.length){
+    var lkg=0, lamt=0, lpaid=0;
+    legacy.forEach(function(m){ lkg+=(m.kg||0); lamt+=(m.total||0); lpaid+=(m.ownerCash||0); });
+    DB.moves.forEach(function(m){ if(m.kind==='cash' && (m.supply||'')==='amlk') lpaid+=(m.amount||0); });
+    h+='<div class="sec"><h2>حركات شراء قديمة</h2><span class="muted" style="font-size:13.5px">'+num(legacy.length)+'</span></div>';
+    h+='<div class="card" style="padding:14px 16px">'+
+      '<div class="kv" style="margin:0">'+
+        '<div><span>الحركات</span><b>'+num(legacy.length)+'</b></div>'+
+        '<div><span>الوزن</span><b>'+kgText(lkg)+'</b></div>'+
+        '<div><span>إجمالي الشراء</span><b>'+money(lamt)+'</b></div>'+
+        '<div><span>المدفوع لأصحاب الأرض</span><b>'+money(lpaid)+'</b></div>'+
+      '</div>'+
+      '<div class="hint" style="margin:10px 0 0">دي حركات اتسجلت على «أراضي الملاك» قبل ما نشيلها. بتفضل للعرض في كشف لوحدها، ومش بتدخل في صافي الربح ولا في أي إجمالي.</div>'+
+      '<button class="btn ghost" data-act="open-assoc" data-id="amlk" style="width:100%;margin-top:10px">افتح كشفها</button>'+
+    '</div>';
+  }
   setBar('<button class="btn primary" data-act="new-load">حركة جديدة</button>');
   return h;
 }
@@ -1512,6 +1537,8 @@ function saveCexp(gid){
 
 /* ===== تسجيل حركة ===== */
 var LOAD_MODE='';
+var WORK_ALL=true;
+var WORK_SEL=WORKS.slice();
 var ROW_ORD=['الأولى','التانية','التالتة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];
 function rowHtml(preset,i){
   i = i || 1;
@@ -1564,7 +1591,7 @@ function workBlockHTML(){
     '<div class="chips" id="workChips">'+WORKS.map(function(w){
       return '<button type="button" class="chip on" data-act="pick-work" data-work="'+w+'">'+w+'</button>';
     }).join('')+'</div>'+
-    '<div class="conv" id="workHint">'+esc(DEFAULT_WORK)+'</div>';
+    '<div class="conv" id="workHint">'+esc(WORK_ALL_LABEL)+'</div>';
 }
 function priceBlockHTML(pinned, label){
   return '<div class="fl"><label class="f" for="pt">'+(label||'سعر البيع للطن')+'</label>'+
@@ -1591,7 +1618,7 @@ function refreshWeight(force){
   var wrap=document.getElementById('weightWrap');
   if(!wrap) return;
   var kind=(wrap.getAttribute('data-kind')||'assoc');
-  var mode = (kind==='buy') ? 'crews' : (khModeNow() ? 'one' : 'crews');
+  var mode = khModeNow() ? 'one' : 'crews';
   if(mode===LOAD_MODE && !force) return;
   var prevKg='', prevRows=[];
   var one=document.getElementById('assocKg');
@@ -1621,16 +1648,13 @@ function refreshWeight(force){
   if(ag) ag.style.display=(mode==='one')?'none':'block';
   updateLive();
 }
-function viewLoadNew(kind){
-  kind = (kind==='buy') ? 'buy' : 'assoc';
-  var isBuy = (kind==='buy');
+function viewLoadNew(){
+  var isBuy = false;
   LOAD_MODE='';
-  setTop({title:isBuy?'حركة أراضي الملاك':'تسجيل حركة', sub:isBuy?'شراء من صاحب الأرض':'توريد جديد', back:true, noMenu:true});
+  setTop({title:'تسجيل حركة', sub:'توريد جديد', back:true, noMenu:true});
   var pinned = DB.settings && DB.settings.tonPrice ? num(DB.settings.tonPrice) : '';
   var nextNo = (DB.counter||0)+1;
-  var nameRow = isBuy
-    ? fld('farmer','صاحب الأرض','person:amlk','صاحب الأرض')+fld('extra','اسم الأرض','extra:amlk','اسم الأرض')
-    : fld('farmer','اسم المزارع','owner','اسم المزارع')+
+  var nameRow = fld('farmer','اسم المزارع','owner','اسم المزارع')+
       fld('assocName','اسم الجمعية','assoc','اسم الجمعية')+
       fld('card','اسم البطاقة','card','اسم البطاقة');
   var h='<form id="loadForm" novalidate>'+
@@ -1640,28 +1664,20 @@ function viewLoadNew(kind){
       '<div class="fl"><label class="f" for="d">التاريخ</label>'+
         '<div class="fx"><input class="inp" type="date" id="d" value="'+todayISO()+'"></div></div>'+
       '<div class="chips"><button type="button" class="chip" data-act="date-today">اليوم</button><button type="button" class="chip" data-act="date-yesterday">أمس</button></div>'+
-      '<div class="fgrid '+(isBuy?'two':'three')+'">'+nameRow+'</div>'+
+      '<div class="fgrid three">'+nameRow+'</div>'+
       '<div class="fgrid two">'+fld('driver','اسم السائق','driver','اسم السائق')+fld('car','رقم السيارة','car','4721 أ ب ج')+'</div>'+
       '<div class="hint">دوس على السهم ▾ جنب أي اسم تختار من المحفوظين، أو اكتب اسم جديد وهو هيتحفظ لوحده.</div>'+
       '<div class="sec" style="margin:16px 0 8px"><h2>الوزن</h2></div>'+
-      '<div id="weightWrap" data-kind="'+kind+'">'+weightHTML(isBuy?'crews':'crews','')+'</div>'+
+      '<div id="weightWrap" data-kind="assoc">'+weightHTML('crews','')+'</div>'+
       workBlockHTML()+
-      priceBlockHTML(pinned, isBuy?'سعر الشراء للطن':'سعر البيع للطن')+
-      (isBuy
-        ? ''
-        : '<div id="agreedWrap">'+fldPlain('agreed','السعر المتفق عليه <em>(مبلغ مقطوع/مدد)</em>','لو فيه مبلغ مقطوع اكتبه','inputmode="decimal"')+'</div>'+
-          fldPlain('buyPt','سعر الشراء للطن','0','inputmode="decimal"'))+
+      priceBlockHTML(pinned, 'سعر البيع للطن')+
+      '<div id="agreedWrap">'+fldPlain('agreed','السعر المتفق عليه <em>(مبلغ مقطوع/مدد)</em>','لو فيه مبلغ مقطوع اكتبه','inputmode="decimal"')+'</div>'+
+      fldPlain('buyPt','سعر الشراء للطن','0','inputmode="decimal"')+
     '</div>'+
-    (isBuy
-      ? '<div class="card" style="padding:16px;margin-top:16px">'+
-          '<label class="f" style="margin-top:0">إجمالي المبلغ (ج.م)</label>'+
-          '<div class="rowsum1 rowtotal" id="loadTotal">0 ج.م</div>'+
-          '<div class="hint" style="margin:10px 0 0">قيمة الشراء = الوزن × سعر الشراء للطن.</div>'+
-        '</div>'
-      : totalsBlockHTML())+
+    totalsBlockHTML()+
     noteBlockHTML()+
     '</form>';
-  setBar('<button class="btn primary" data-act="save-load" data-kind="'+kind+'">حفظ الحركة</button>');
+  setBar('<button class="btn primary" data-act="save-load">حفظ الحركة</button>');
   return h;
 }
 
@@ -2256,6 +2272,7 @@ function sumMoves(list){
   var t={count:0,kg:0,amount:0,paid:0,rest:0,cash:0,exp:0,profit:0};
   list.forEach(function(m){
     if(m.kind==='load'){
+      if(isBuySide(m.supply)) return;
       t.count++;
       t.kg+=(m.kg||0); t.amount+=(m.total||0);
       t.paid+=(m.cash||0); t.cash+=(m.cash||0); t.exp+=(m.exp||0);
@@ -2295,9 +2312,11 @@ function netProfit(){
   var t={sell:0,buy:0,crews:0,exp:0,crewExp:0,net:0,per:[]};
   scopeMoves().forEach(function(m){
     if(m.kind!=='load') return;
+    /* أراضي الملاك اتشالت: حركاتها القديمة مش بتدخل في الربح ولا في الشراء */
+    if(isBuySide(m.supply)) return;
     var tons=(m.kg||0)/1000;
-    var sell=isBuySide(m.supply)?0:(m.total||0);
-    var buy=isBuySide(m.supply)?Math.round((m.pricePerTon||0)*tons*100)/100:Math.round((m.buyPrice||0)*tons*100)/100;
+    var sell=(m.total||0);
+    var buy=Math.round((m.buyPrice||0)*tons*100)/100;
     var crew=m.groupId?crewDueOf(m):0;
     var exp=(m.exp||0);
     t.sell+=sell; t.buy+=buy; t.crews+=crew; t.exp+=exp;
@@ -2312,7 +2331,7 @@ function netProfit(){
       else t.exp+=(m.amount||0);
     }
   });
-  t.bySupply=allSupplies().map(function(sp){
+  t.bySupply=assocSupplies().map(function(sp){
     var o={id:sp.id,label:sp.label,sell:0,buy:0,crews:0,exp:0,profit:0,kg:0};
     t.per.forEach(function(r){
       if((r.supply||'khairat')!==sp.id) return;
@@ -2541,7 +2560,7 @@ function viewReports(){
     h+='<div class="card" style="padding:14px 16px">'+
       '<div class="kv" style="margin:0">'+
         pline('إجمالي البيع للجمعيات',NP.sell,'var(--assoc)')+
-        pline('إجمالي الشراء من أراضي الملاك',NP.buy,'var(--land)')+
+        pline('إجمالي الشراء (من الحركات)',NP.buy,'var(--land)')+
       '</div>'+
       '<div class="restline" style="margin-top:12px"><span>صافي الربح</span><b style="font-size:20px;color:'+(NP.net<0?'var(--red)':'var(--cash)')+'">'+money(NP.net)+'</b></div>'+
       '<div class="hint" style="margin:10px 0 0">صافي الربح = إجمالي البيع − إجمالي الشراء. '+
@@ -2699,7 +2718,7 @@ function expensesText(){
   L.push('*تقارير الجمعيات*');
   L.push('الفترة: '+rangeLabel());
   L.push('');
-  allSupplies().forEach(function(sp){
+  assocSupplies().forEach(function(sp){
     var a=assocStats(sp.id, range);
     var gs=DB.groups.filter(function(g){ return supplyOfGroup(g.id)===sp.id; });
     var due=0,kg=0,cash=0,exp=0;
@@ -2766,7 +2785,7 @@ function viewExpenses(){
     '<div class="hint" style="margin-bottom:0">الفترة: '+esc(rangeLabel())+'</div>'+
   '</div>'+
   '<div class="sec"><h2>الجمعيات</h2><span class="muted" style="font-size:13.5px">'+esc(rangeLabel())+'</span></div>';
-  allSupplies().forEach(function(sp){
+  assocSupplies().forEach(function(sp){
     var a=assocStats(sp.id, range);
     var gs=DB.groups.filter(function(g){ return supplyOfGroup(g.id)===sp.id; });
     var col=partyColor(sp.id);
@@ -2897,9 +2916,8 @@ function updateLive(){
     prEl.textContent=money(profit);
   }
 }
-function saveLoad(kind){
-  kind = kind || 'assoc';
-  var isBuy = (kind==='buy');
+function saveLoad(){
+  var isBuy = false;
   var date=dateVal('d');
   if(!date){ toast('اختار التاريخ'); var dEl=document.getElementById('d'); if(dEl) dEl.focus(); return; }
   var works=workPicked();
@@ -2944,7 +2962,7 @@ function saveLoad(kind){
       out.push({gid:r.gid, gname:r.name, kg:r.kg, agreed:(agreed>0? amounts[i] : 0), total:amounts[i], crewRate:pt});
     });
   }
-  var sid = isBuy ? 'amlk' : (mode==='khairat' ? 'khairat' : assocId(assocName));
+  var sid = (mode==='khairat' ? 'khairat' : assocId(assocName));
   out.forEach(function(o){
     var gid=o.gid;
     if(!gid){
@@ -2958,14 +2976,14 @@ function saveLoad(kind){
     DB.moves.push({
       id:uid(), no:nextNo(), loadId:loadId, groupId:gid, kind:'load', date:date,
       supply:sid, supplyLabel:partyLabel(sid),
-      farmer:farmer, assocName:(isBuy?'':assocName), card:(isBuy?'':card),
-      person:(isBuy ? farmer : (mode==='khairat' ? assocName : farmer)),
-      extra:(isBuy ? inVal('extra') : card), owner:farmer, driver:driver, car:car,
+      farmer:farmer, assocName:assocName, card:card,
+      person:(mode==='khairat' ? assocName : farmer),
+      extra:card, owner:farmer, driver:driver, car:car,
       groupName:gg?gg.name:(o.gname||''),
       works:works, work:workLabel(works),
       kg:o.kg, pricePerTon:pt, agreed:o.agreed,
       total:o.total, cash:0, exp:0, paid:0,
-      buyPrice:(isBuy ? pt : buyPt), ownerCash:0,
+      buyPrice:buyPt, ownerCash:0,
       crewRate:(o.crewRate||pt),
       note:note, createdAt:Date.now()
     });
@@ -2973,11 +2991,9 @@ function saveLoad(kind){
   pickRemember('driver', driver);
   pickRemember('car', car);
   if(driver && car){ DB.lists=DB.lists||{}; DB.lists['carOf:'+driver]=[car]; }
-  if(!isBuy){
-    pickRemember('assoc', assocName);
-    pickRemember('card', card);
-    pickRemember('owner', farmer);
-  }
+  pickRemember('assoc', assocName);
+  pickRemember('card', card);
+  pickRemember('owner', farmer);
   save();
   go('#/group/'+DB.moves[DB.moves.length-1].groupId);
   render();
@@ -3421,7 +3437,7 @@ function render(){
   else if(r.name==='group'){ v.innerHTML=viewGroup(r.id); }
   else if(r.name==='assoc'){ v.innerHTML=viewAssoc(r.id); }
   else if(r.name==='assocs'){ v.innerHTML=viewAssocs(); }
-  else if(r.name==='load'){ v.innerHTML=(r.sid==='amlk')?viewLoadNew('buy'):viewLoadNew('assoc'); wireLoad(); }
+  else if(r.name==='load'){ v.innerHTML=viewLoadNew(); wireLoad(); }
   else if(r.name==='pay'){ v.innerHTML=viewPay(r.id); wirePay(); }
   else if(r.name==='crews'){ v.innerHTML=viewCrews(); }
   else if(r.name==='manage') v.innerHTML=viewManage();
@@ -3441,7 +3457,6 @@ document.addEventListener('click',function(ev){
     var act=el.getAttribute('data-act'), id=el.getAttribute('data-id');
     if(act==='new-load'){ go('#/load'); }
     else if(act==='open-assocs'){ go('#/assocs'); }
-    else if(act==='new-load-buy'){ go('#/load/amlk'); }
     else if(act==='work-all'){ WORK_ALL=!WORK_ALL; if(WORK_ALL){ WORK_SEL=WORKS.slice(); } else { WORK_SEL=[]; } var __sy=window.scrollY; render(); window.scrollTo(0,__sy); }
     else if(act==='new-load-pick'){ go('#/load'); }
     else if(act==='open-assoc'){ go('#/s/'+encodeURIComponent(id)); }
