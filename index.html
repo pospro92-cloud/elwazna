@@ -478,7 +478,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.5.2</span>
+    <span class="vertag" id="verTag">v1.5.3</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -1632,7 +1632,7 @@ function viewGroup(id){
     ms.forEach(function(m){
       if(m.date!==lastDay){ html+='<div class="daygroup">'+isoToDisp(m.date)+'</div>'; lastDay=m.date; }
       if(m.kind==='load'){
-        html+='<div class="rrow"><span class="rh"><b>حمولة · '+esc(partyLabel(m.supply))+'</b>'+
+        html+='<div class="rrow"><span class="rh"><b>'+esc(partyLabel(m.supply))+'</b>'+
           '<span class="rr">'+money(crewDueOf(m))+'</span>'+
           '<button class="del" data-act="edit-move" data-id="'+m.id+'" aria-label="تعديل الحركة" style="color:var(--green);font-size:15px">✎</button>'+
           '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></span>'+
@@ -2435,7 +2435,7 @@ function statementText(gid){
       if(m.note) L.push(m.note);
       L.push('');
     } else {
-      L.push('حركة '+(m.no||'—')+' — حمولة — '+isoToDisp(m.date));
+      L.push('حركة '+(m.no||'—')+' — '+isoToDisp(m.date));
       L.push('الجهة: '+partyLabel(m.supply));
       if(m.farmer||m.person) L.push('اسم المزارع: '+(m.farmer||m.person));
       if(m.assocName) L.push('اسم الجمعية: '+m.assocName);
