@@ -442,6 +442,50 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
 .btn.danger{background:linear-gradient(180deg,#e2453a,#a81f1a);color:#fff;border:1px solid #8d1a15}
 
 </style>
+<script>
+/* النسخة المنزّلة بتقارن نفسها بالسيرفر. لو قديمة: تنضّف الكاش وتعمل تحديث واحد بس (مفيش لوب) */
+(function(){
+  var V='v1.6.2', done=false;
+  function bar(msg){ try{
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7A5200;color:#fff;font:600 14px/1.6 Tahoma,Arial,sans-serif;padding:10px 14px;text-align:center';
+    d.textContent=msg; document.body.appendChild(d);
+  }catch(e){} }
+  function reloadOnce(){
+    if(done) return; done=true;
+    setTimeout(function(){ try{ location.reload(true); }catch(e){ try{ location.reload(); }catch(e2){} } }, 250);
+  }
+  try{
+    if(!window.XMLHttpRequest) return;
+    var tries=0, msg='';
+    try{ tries=parseInt(sessionStorage.getItem('elwazna.verR')||'0',10)||0; msg=sessionStorage.getItem('elwazna.verMsg')||''; }catch(e){}
+    if(msg){ try{ if(document.body) bar(msg); else window.addEventListener('load', function(){ bar(msg); }); }catch(e){} }
+    var x=new XMLHttpRequest();
+    x.open('GET','version.json?_='+(new Date().getTime()),true);
+    try{ x.timeout=12000; }catch(e){}
+    x.onreadystatechange=function(){
+      if(x.readyState!==4) return;
+      var d=null; try{ d=JSON.parse(x.responseText); }catch(e){ d=null; }
+      if(!d || !d.v || d.v===V) return;
+      if(tries>=1){
+        try{ sessionStorage.setItem('elwazna.verMsg','في نسخة أحدث ('+d.v+'). اقفل البرنامج وافتحه تاني عشان تتحمّل.'); }catch(e){}
+        return;
+      }
+      try{ sessionStorage.setItem('elwazna.verR','1'); }catch(e){}
+      try{
+        if(window.caches && caches.keys && window.Promise){
+          caches.keys().then(function(ks){ for(var i=0;i<ks.length;i++){ try{ caches.delete(ks[i]); }catch(e){} } }).then(reloadOnce, reloadOnce);
+        }
+        if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations && window.Promise){
+          navigator.serviceWorker.getRegistrations().then(function(rs){ for(var i=0;i<rs.length;i++){ try{ rs[i].unregister(); }catch(e){} } }, function(){});
+        }
+      }catch(e){}
+      setTimeout(reloadOnce, 1500);
+    };
+    x.send(null);
+  }catch(e){}
+})();
+</script>
 </head>
 <body><body>
 <div id="splash" style="position:fixed;inset:0;z-index:99998;background:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .45s ease">
@@ -478,7 +522,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.6.1</span>
+    <span class="vertag" id="verTag">v1.6.2</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -2494,9 +2538,12 @@ function acctSheet(){
         '<button class="btn primary" data-act="acct-new" style="margin-top:4px">اعمل الحساب</button>'+
       '</div>'
     : '';
-  var __syncLine=''; try{ if(window.__syncLine) __syncLine=window.__syncLine(); }catch(e){}
+  var __sl=''; try{ __sl=(window.__syncLine?window.__syncLine():'المزامنة مش متحمّلة على الجهاز ده.'); }catch(e){ __sl=''; }
+  var __sd=''; try{ __sd=(window.__syncDiag?window.__syncDiag():''); }catch(e){ __sd=''; }
   openSheet('<h3>الحساب</h3><p>غيّر اسم المستخدم أو كلمة المرور. بتتحدّث على السيرفر على طول.</p>'+
-    (__syncLine?('<div class="hint" id="syncLine" style="margin:0 0 10px">'+__syncLine+'</div>'):'')+
+    '<div class="hint" id="syncLine" style="margin:0 0 6px">'+esc(__sl)+'</div>'+
+    '<div class="hint" id="syncDiag" dir="ltr" style="margin:0 0 8px;font-size:11px;opacity:.75;text-align:left;word-break:break-word">'+esc(__sd)+'</div>'+
+    '<button class="btn ghost" id="syncRetryBtn" style="margin:0 0 12px">تشغيل المزامنة دلوقتي</button>'+
     '<label class="f" for="acu">اسم المستخدم</label><input class="inp" id="acu" value="'+esc(A.user?A.user():'')+'">'+
     '<label class="f" for="acp">كلمة المرور الجديدة</label><input class="inp" id="acp" type="password" placeholder="اكتب كلمة مرور جديدة">'+
     '<div class="hint" id="acmsg" style="min-height:18px"></div>'+
@@ -4231,9 +4278,9 @@ render();
 (function(){
   /* ===== المزامنة اختيارية بالكامل: لو أي حاجة مش متاحة أو حصل أي خطأ،
      البرنامج بيفضل شغال على بيانات الجهاز ومفيش أي حاجة بتوقف الفتح ===== */
-  var APPVER='v1.6.1';
+  var APPVER='v1.6.2';
   var URL0=(window.__SYNC_URL_TEST||'https://elwazna-api.titanium92.workers.dev');
-  var off=false, started=false, busy=false, again=false, timer=null, lastPull=0, pushedFirst=false;
+  var off=false, offWhy='', started=false, busy=false, again=false, timer=null, lastPull=0, pushedFirst=false;
   try{ window.__SYNC_URL=URL0; }catch(e){}
 
   function ls(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
@@ -4244,13 +4291,44 @@ render();
 
   function supported(){
     try{
-      if(!window.fetch) return false;
-      if(typeof Promise!=='function') return false;
       if(!window.JSON) return false;
       if(!window.localStorage) return false;
+      if(!(window.XMLHttpRequest || window.fetch)) return false;
       try{ localStorage.setItem('__t','1'); localStorage.removeItem('__t'); }catch(e){ return false; }
       return true;
     }catch(e){ return false; }
+  }
+  /* النقل: XMLHttpRequest الاول عشان يشتغل على اي محرك قديم، وfetch لو مفيش */
+  function xhr(method, url, body, headers, cb){
+    var done=false;
+    function fin(st,d){ if(done) return; done=true;
+      try{ lsSet('elwazna.lastNet', String(st||0)+' '+method+' '+String(url).replace(/^https?:\/\//,'').split('/')[0]+' @'+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})); }catch(e){}
+      cb(st,d); }
+    try{
+      if(window.XMLHttpRequest){
+        var x=new XMLHttpRequest();
+        x.open(method,url,true);
+        if(body) x.setRequestHeader('content-type','application/json');
+        if(headers){ for(var k in headers){ if(headers.hasOwnProperty(k)) x.setRequestHeader(k,headers[k]); } }
+        x.onreadystatechange=function(){
+          if(x.readyState!==4) return;
+          var d=null; try{ d=JSON.parse(x.responseText); }catch(e){ d=null; }
+          fin(x.status||0,d);
+        };
+        x.onerror=function(){ fin(0,null); };
+        x.ontimeout=function(){ fin(0,null); };
+        try{ x.timeout=20000; }catch(e){}
+        x.send(body||null);
+        return;
+      }
+      if(window.fetch){
+        fetch(url,{method:method,headers:headers||{},body:body||null,cache:'no-store'})
+          .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=JSON.parse(t); }catch(e){} fin(r.status,d); }); })
+          .catch(function(){ fin(0,null); });
+        return;
+      }
+      fin(0,null);
+    }catch(e){ fin(0,null); }
   }
   function ses(){ try{ return JSON.parse(ls('elwazna.ses')||'null'); }catch(e){ return null; } }
   function tok(){ var x=ses(); return (x&&x.token)||''; }
@@ -4264,12 +4342,12 @@ render();
   function devTag(){ return ls('elwazna.dev.id')||''; }
   function count(t){ try{ return (DB&&DB[t])?DB[t].length:0; }catch(e){ return 0; } }
 
-  function beat(tag, msg){
-    if(off) return;
+  function beat(tag, msg, force){
+    if(off && !force) return;
     try{
       var body=JSON.stringify({v:APPVER,u:uname(),ua:String(navigator.userAgent||'').slice(0,300),msg:String(tag||'')+(msg?(': '+msg):''),
         extra:'moves='+count('moves')+' groups='+count('groups')+' online='+(onLine()?1:0)+' sw='+((navigator.serviceWorker)?1:0)});
-      fetch(URL0+'/log',{method:'POST',headers:{'content-type':'application/json'},body:body}).catch(function(){});
+      xhr('POST',URL0+'/log',body,{},function(){});
     }catch(e){}
   }
 
@@ -4277,16 +4355,19 @@ render();
      (البرنامج بيفضل شغال على بيانات الجهاز زي v1.5.6) */
   function syncFail(why){
     try{
+      offWhy='fail:'+why;
+      beat('syncfail:'+why, null, true);
       off=true;
       var n=parseInt(ls('elwazna.syncfail')||'0',10)+1;
       lsSet('elwazna.syncfail',String(n));
       if(n>=2) lsSet('elwazna.safemode','1');
-      beat('syncfail:'+why);
     }catch(e){}
   }
   function guard(){
     try{
-      if(ls('elwazna.safemode')==='1'){ off=true; }
+      /* وضع الأمان مرتبط بنسخة البرنامج: نسخة جديدة بتدي محاولة جديدة */
+      if(ls('elwazna.safeVer')!==APPVER){ lsSet('elwazna.safemode','0'); lsSet('elwazna.syncfail','0'); lsSet('elwazna.safeVer',APPVER); }
+      if(ls('elwazna.safemode')==='1'){ off=true; offWhy='safemode'; }
     }catch(e){}
   }
 
@@ -4359,43 +4440,63 @@ render();
     try{ payload=JSON.stringify({rev:rev(), data:DB, first:first?1:0, device:devTag(), u:uname()}); }
     catch(e){ busy=false; return; }
     if(payload.length>1500000){ busy=false; return; }
-    fetch(URL0+'/state',{method:'PUT',headers:{'content-type':'application/json','authorization':'Bearer '+tok()},body:payload})
-      .then(function(r){ return r.json().then(function(d){ return {s:r.status,d:d}; }); })
-      .then(function(x){
-        if(x.s===200&&x.d&&x.d.ok){ if(first) pushedFirst=true; setRev(x.d.rev); setDirty(false); gset('elwazna.syncAt',String(Date.now())); }
-        else if(x.s===409&&x.d&&x.d.data){
-          var remote=null; try{ remote=JSON.parse(x.d.data); }catch(e){}
-          if(remote){ var ch=mergeData(remote); setRev(x.d.rev); setDirty(true); localSave(); if(ch){ try{ render(); }catch(e){} } }
-        } else if(x.s===401){ off=true; beat('sync401'); }
+    xhr('PUT', URL0+'/state', payload, {'authorization':'Bearer '+tok()}, function(st,d){
+      busy=false;
+      try{
+        if(st===200&&d&&d.ok){ if(first) pushedFirst=true; setRev(d.rev); setDirty(false); gset('elwazna.syncAt',String(Date.now())); }
+        else if(st===409&&d&&d.data){
+          var remote=null; try{ remote=JSON.parse(d.data); }catch(e){}
+          if(remote){ var ch=mergeData(remote); setRev(d.rev); setDirty(true); localSave(); if(ch){ try{ render(); }catch(e){} } }
+        }
+        else if(st===401){ off=true; beat('sync401'); }
         else { setDirty(true); }
-      })
-      .catch(function(){ setDirty(true); })
-      .then(function(){ busy=false; if(again){ again=false; push(); } });
+      }catch(e){}
+      if(again){ again=false; push(); }
+    });
   }
   function pull(){
     if(off||!tok()||!onLine()) return;
     lastPull=Date.now();
-    fetch(URL0+'/state?u='+encodeURIComponent(uname())+'&_='+Date.now(),{cache:'no-store',headers:{'authorization':'Bearer '+tok()}})
-      .then(function(r){ return r.json().then(function(d){ return {s:r.status,d:d}; }); })
-      .then(function(x){
-        if(x.s===401){ off=true; beat('pull401'); return; }
-        if(x.s!==200||!x.d||!x.d.ok) return;
-        var remote=null; try{ remote=JSON.parse(x.d.data); }catch(e){}
-        if(!remote){ setRev(x.d.rev||0); if(count('moves')||count('groups')) push(); return; }
+    xhr('GET', URL0+'/state?u='+encodeURIComponent(uname())+'&_='+Date.now(), null, {'authorization':'Bearer '+tok()}, function(st,d){
+      try{
+        if(st===401){ off=true; beat('pull401'); return; }
+        if(st!==200||!d||!d.ok) return;
+        var remote=null; try{ remote=JSON.parse(d.data); }catch(e){}
+        if(!remote){ setRev(d.rev||0); if(count('moves')||count('groups')) push(); return; }
         var ch=mergeData(remote);
-        setRev(x.d.rev||0);
+        setRev(d.rev||0);
         if(ch){ localSave(); try{ render(); }catch(e){} }
         if(isDirty()||ch) push();
-      })
-      .catch(function(){});
+      }catch(e){}
+    });
   }
 
   window.__syncPush=function(){ if(off) return; setDirty(true); if(timer) clearTimeout(timer); timer=setTimeout(push,2000); };
   window.__syncPull=pull;
-  window.__syncStatus=function(){ return {on:!off&&!!tok(), dirty:isDirty(), rev:rev(), at:parseInt(gget('elwazna.syncAt','0'),10)||0, url:URL0}; };
+  window.__syncStatus=function(){ return {on:!off&&!!tok(), started:started, offWhy:offWhy, dirty:isDirty(), rev:rev(), at:parseInt(gget('elwazna.syncAt','0'),10)||0, url:URL0}; };
+  window.__syncDiag=function(){
+    try{
+      var st=window.__syncStatus();
+      return APPVER+' · xhr:'+(window.XMLHttpRequest?'1':'0')+' fetch:'+(window.fetch?'1':'0')+' json:'+(window.JSON?'1':'0')+
+        ' · u:'+(uname()||'-')+(tok()?' in':'-')+' · rev:'+st.rev+' dirty:'+(st.dirty?1:0)+
+        ' · moves:'+count('moves')+' groups:'+count('groups')+
+        ' · safe:'+(ls('elwazna.safemode')||'0')+' f:'+(ls('elwazna.syncfail')||'0')+
+        ' · net:'+(ls('elwazna.lastNet')||'-')+' · err:'+(ls('elwazna.lastErr')||'-');
+    }catch(e){ return 'diag err'; }
+  };
+  window.__syncRetry=function(){
+    try{
+      lsSet('elwazna.safemode','0'); lsSet('elwazna.syncfail','0'); lsSet('elwazna.safeVer',APPVER);
+      off=false; offWhy=''; started=false;
+      beat('retry', null, true);
+      start();
+      setTimeout(function(){ try{ if(rev()===0) pull(); }catch(e){} }, 1500);
+      return window.__syncLine();
+    }catch(e){ return 'retry err'; }
+  };
   window.__syncLine=function(){
     var st=window.__syncStatus();
-    if(off) return 'المزامنة متوقفة على الجهاز ده — البيانات بتتحفظ على الجهاز.';
+    if(off) return 'المزامنة متوقفة على الجهاز ده'+(offWhy?(' ('+offWhy+')'):'')+' — البيانات بتتحفظ على الجهاز. دوس «تشغيل المزامنة دلوقتي».';
     if(!st.on) return 'مش داخل بحساب — البيانات على الجهاز بس.';
     if(!onLine()) return 'مفيش نت دلوقتي — الشغل بيتحفظ على الجهاز وهيتزامن لما النت يرجع.';
     if(st.dirty) return 'فيه تعديلات لسه بتترفع…';
@@ -4407,8 +4508,10 @@ render();
     started=true;
     try{
       beat('ready');
-      if(!tok()) return;
-      if(isDirty()||rev()===0) push(); else pull();
+      if(!tok()){ offWhy='nologin'; return; }
+      if(rev()===0 && !count('moves') && !count('groups')) pull();
+      else if(isDirty()||rev()===0) push();
+      else pull();
       window.addEventListener('online', function(){ try{ push(); }catch(e){} });
       document.addEventListener('visibilitychange', function(){
         try{ if(document.visibilityState==='hidden'){ push(); } else if(onLine() && (Date.now()-lastPull)>60000){ pull(); } }catch(e){}
@@ -4418,14 +4521,43 @@ render();
     }catch(e){ syncFail('start'); }
   }
 
+  var _bootDone=false;
+  function bootSync(){ if(_bootDone) return; _bootDone=true; try{ start(); }catch(e){ syncFail('boot'); } }
+  function armBoot(){
+    try{ var rs=document.readyState; if(rs==='complete'||rs==='interactive'){ setTimeout(bootSync,1200); return; } }catch(e){}
+    try{ document.addEventListener('DOMContentLoaded', function(){ setTimeout(bootSync,1200); }); }catch(e){}
+    try{ window.addEventListener('load', function(){ setTimeout(bootSync,300); }); }catch(e){}
+  }
   try{
     guard();
-    if(!supported()){ off=true; }
-    else { beat('boot'); }
-    if(document.readyState==='complete') setTimeout(start,2500);
-    else window.addEventListener('load', function(){ setTimeout(start,2500); });
-    window.addEventListener('error', function(ev){ try{ if(ev && ev.message){ beat('jserr', ev.message); } }catch(e){} });
-  }catch(e){ off=true; }
+    if(!supported()){ off=true; offWhy='unsupported'; }
+    beat('boot'+(offWhy?(': '+offWhy):''), null, true);
+  }catch(e){ off=true; offWhy='booterr'; }
+  /* مفيش اعتماد على load: لو أي ملف خارجي اتعلّق، المزامنة بتشتغل برضه بعد 5 ثواني بالكتير */
+  try{ armBoot(); }catch(e){}
+  try{ setTimeout(bootSync, 5000); }catch(e){}
+  /* زر «تشغيل المزامنة دلوقتي» + تحديث سطر الحالة في شاشة الحساب */
+  try{
+    document.addEventListener('click', function(ev){
+      try{
+        var t=ev.target;
+        while(t && t!==document){
+          if(t.id==='syncRetryBtn'){ try{ window.__syncRetry(); }catch(e){} return; }
+          t=t.parentNode;
+        }
+      }catch(e){}
+    });
+    setInterval(function(){
+      try{
+        var el=document.getElementById('syncLine');
+        if(!el) return;
+        if(window.__syncLine) el.textContent=window.__syncLine();
+        var d=document.getElementById('syncDiag');
+        if(d && window.__syncDiag) d.textContent=window.__syncDiag();
+      }catch(e){}
+    }, 3000);
+  }catch(e){}
+  try{ window.addEventListener('error', function(ev){ try{ if(ev && ev.message){ lsSet('elwazna.lastErr', String(ev.message).slice(0,200)); beat('jserr', ev.message, true); } }catch(e){} }); }catch(e){}
 })();
 </script>
 <script>

@@ -1,4 +1,4 @@
-const CACHE = 'elwazna-v1.6.1';
+const CACHE = 'elwazna-v1.6.2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.jpg', './splash-logo.jpg', './fonts/cairo-ar.woff2', './fonts/cairo-lat.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
