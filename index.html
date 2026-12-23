@@ -478,7 +478,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.5.3</span>
+    <span class="vertag" id="verTag">v1.5.4</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -1296,7 +1296,7 @@ function viewAssoc(sid){
       var due=Math.round(crewDue(gid)*100)/100, paid=crewCash(gid), exp=crewExpTotal(gid);
       var rest=Math.round((due-paid-exp)*100)/100;
       return '<div class="rrow"><span class="rh"><b>'+esc(g.name)+'</b><span class="rr">'+money(rest)+'</span></span>'+
-        '<span class="rmeta">قيمة العمل '+money(due)+' · تسليم '+money(paid)+' · مصروفات '+money(exp)+'</span></div>';
+        '<span class="rmeta">إجمالي الشغل '+money(due)+' · تسليم '+money(paid)+' · مصروفات '+money(exp)+'</span></div>';
     }).join('');
     return '<div class="sec"><h2>المجموعات على حركات الجهة دي</h2><span class="muted" style="font-size:13.5px">كل الفترة</span></div>'+
       '<div class="card rlist" style="border-color:rgba(107,63,160,.2)">'+rows+'</div>'+
@@ -1582,7 +1582,7 @@ function loadCard(m, extraPaid, hideSupply){
       (m.agreed>0
         ? '<div><span>السعر المتفق عليه</span><b>'+money(m.agreed)+'</b></div>'
         : '<div><span>سعر البيع للطن</span><b>'+money(m.pricePerTon||0)+'</b></div>')+
-      (((m.cash||0)+extraPaid>0)? '<div><span>تسليم نقدية</span><b>'+money((m.cash||0)+extraPaid)+'</b></div>' : '')+
+      (((m.cash||0)+extraPaid>0)? '<div><span>الواصل نقدي</span><b>'+money((m.cash||0)+extraPaid)+'</b></div>' : '')+
       ((m.exp||0)>0? '<div><span>مصروفات</span><b>'+money(m.exp||0)+'</b></div>' : '')+
     '</div>'+
     '<div class="sum">'+
@@ -1599,7 +1599,7 @@ function payCard(m){
   return '<div class="mv pay">'+
     '<div class="mvh"><div class="h1"><b>دفعة نقدية</b><small>حركة '+(m.no||'—')+' · '+isoToDisp(m.date)+'</small></div>'+
     '<button class="del" data-act="del-move" data-id="'+m.id+'" aria-label="حذف الحركة">×</button></div>'+
-    '<div class="sum"><div><span>تسليم نقدية</span><b>'+money(m.cash||0)+'</b></div>'+
+    '<div class="sum"><div><span>الواصل نقدي</span><b>'+money(m.cash||0)+'</b></div>'+
       '<div><span>مصروفات</span><b>'+money(m.exp||0)+'</b></div>'+
       '<div><span>الإجمالي</span><b>'+money(m.amount)+'</b></div></div>'+
     (m.note?'<div class="mvnote">'+esc(m.note)+'</div>':'')+
@@ -1615,12 +1615,12 @@ function viewGroup(id){
     '<div>'+(crewTxt?esc(crewTxt)+' · ':'')+'كل الفترة · '+isoToDisp(todayISO())+'</div></div>';
   html+='<div class="stats">'+
     '<div class="stat"><div class="k">الوزن</div><div class="v">'+kgText(t.kg)+'<small style="display:block;font-size:12px;color:var(--muted);font-weight:600">'+tonsText(t.kg)+'</small></div></div>'+
-    '<div class="stat"><div class="k">قيمة العمل</div><div class="v">'+money(t.amount)+'</div></div>'+
-    '<div class="stat"><div class="k">تسليم نقدية</div><div class="v">'+money(t.cash)+'</div></div>'+
+    '<div class="stat"><div class="k">إجمالي الشغل</div><div class="v">'+money(t.amount)+'</div></div>'+
+    '<div class="stat"><div class="k">الواصل نقدي</div><div class="v">'+money(t.cash)+'</div></div>'+
     '<div class="stat"><div class="k">مصروفات</div><div class="v">'+money(t.exp)+'</div></div>'+
-    '<div class="stat hi" style="grid-column:1 / -1"><div class="k">الباقي ليها</div><div class="v">'+money(t.remaining)+'</div></div>'+
+    '<div class="stat hi" style="grid-column:1 / -1"><div class="k">الباقي له</div><div class="v">'+money(t.remaining)+'</div></div>'+
   '</div>';
-  html+='<div class="hint">قيمة العمل = وزن المجموعة × سعر طنها، ناقص المصروفات والنقدية اللي سلّمتها للمجموعة.</div>';
+  html+='<div class="hint">إجمالي الشغل = وزن المجموعة × سعر طنها، ناقص المصروفات والنقدية اللي سلّمتها للمجموعة.</div>';
   var backSid=supplyOfGroup(id);
   html+='<div class="sec"><h2>الحركات</h2><a href="#/load/'+encodeURIComponent(backSid)+'/'+id+'">+ حمولة</a></div>'+
     '<div class="hint" style="margin:-2px 0 8px">عايز تعدّل حركة؟ دوس <b style="color:var(--green)">✎</b> على الحركة. عايز تمسحها؟ دوس <b>×</b> — البرنامج هيسألك تأكيد الأول.</div>';
@@ -2073,8 +2073,8 @@ function viewCrews(){
     '<div class="lbl">إجمالي الباقي للمجموعات</div>'+
     '<div class="big" style="direction:ltr;text-align:right">'+money(tt.rest)+'</div>'+
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.2)">'+
-      '<div><div style="font-size:12.5px;opacity:.82">قيمة العمل</div><div style="font-weight:700;font-size:16px;margin-top:2px;direction:ltr;text-align:right">'+money(tt.due)+'</div></div>'+
-      '<div><div style="font-size:12.5px;opacity:.82">تسليم نقدية</div><div style="font-weight:700;font-size:16px;margin-top:2px;direction:ltr;text-align:right">'+money(tt.cash)+'</div></div>'+
+      '<div><div style="font-size:12.5px;opacity:.82">إجمالي الشغل</div><div style="font-weight:700;font-size:16px;margin-top:2px;direction:ltr;text-align:right">'+money(tt.due)+'</div></div>'+
+      '<div><div style="font-size:12.5px;opacity:.82">الواصل نقدي</div><div style="font-weight:700;font-size:16px;margin-top:2px;direction:ltr;text-align:right">'+money(tt.cash)+'</div></div>'+
       '<div><div style="font-size:12.5px;opacity:.82">مصروفات</div><div style="font-weight:700;font-size:16px;margin-top:2px;direction:ltr;text-align:right">'+money(tt.exp)+'</div></div>'+
     '</div>'+
   '</div>';
@@ -2089,9 +2089,9 @@ function viewCrews(){
         '<div class="ah"><b>'+esc(g.name)+'</b><span class="chev">‹</span></div>'+
         '<div class="ameta">'+(meta?esc(meta)+' · ':'')+kgText(c.kg)+' ('+tonsText(c.kg)+')</div>'+
         '<div class="agrid">'+
-          '<div><span>قيمة العمل</span><b>'+money(c.due)+'</b></div>'+
-          '<div><span>الباقي ليها</span><b class="rest owedline'+(c.rest<0?' neg':'')+'">'+money(c.rest)+'</b></div>'+
-          '<div><span>تسليم نقدية</span><b style="color:var(--cash)">'+money(c.cash)+'</b></div>'+
+          '<div><span>إجمالي الشغل</span><b>'+money(c.due)+'</b></div>'+
+          '<div><span>الباقي له</span><b class="rest owedline'+(c.rest<0?' neg':'')+'">'+money(c.rest)+'</b></div>'+
+          '<div><span>الواصل نقدي</span><b style="color:var(--cash)">'+money(c.cash)+'</b></div>'+
           '<div><span>مصروفات</span><b style="color:var(--exp)">'+money(c.exp)+'</b></div>'+
         '</div>'+
         '<div class="qbtns">'+
@@ -2431,7 +2431,7 @@ function statementText(gid){
   ms.forEach(function(m){
     if(m.kind==='pay'){
       L.push('حركة '+(m.no||'—')+' — دفعة — '+isoToDisp(m.date));
-      L.push('تسليم نقدية: '+money(m.cash||0)+' · مصروفات: '+money(m.exp||0));
+      L.push('الواصل نقدي: '+money(m.cash||0)+' · مصروفات: '+money(m.exp||0));
       if(m.note) L.push(m.note);
       L.push('');
     } else {
@@ -2449,7 +2449,7 @@ function statementText(gid){
       if(m.agreed>0) L.push('سعر متفق عليه: '+money(m.agreed));
       else L.push('سعر البيع للطن: '+money(m.pricePerTon||0));
       L.push('إجمالي المبلغ: '+money(m.total));
-      L.push('تسليم نقدية: '+money(m.cash||0)+' · مصروفات: '+money(m.exp||0)+' · الباقي: '+money(m.total-(m.cash||0)));
+      L.push('الواصل نقدي: '+money(m.cash||0)+' · مصروفات: '+money(m.exp||0)+' · الباقي: '+money(m.total-(m.cash||0)));
       if(m.owner) L.push('صاحب الأرض: '+m.owner);
       if(moveBuyPrice(m)>0) L.push('سعر الشراء: '+money(moveBuyPrice(m))+' · سعر البيع: '+money(moveSellPrice(m)));
       if(moveProfit(m)!==0) L.push('الربح: '+money(moveProfit(m)));
@@ -2459,7 +2459,7 @@ function statementText(gid){
   L.push('إجمالي الوزن: '+kgText(t.kg)+' ('+tonsText(t.kg)+')');
   L.push('إجمالي المبلغ: '+money(t.amount));
   L.push('مصروفات: '+money(t.exp));
-  L.push('تسليم نقدية: '+money(t.cash));
+  L.push('الواصل نقدي: '+money(t.cash));
   L.push('*الباقي: '+money(t.remaining)+'*');
   return L.join('\n');
 }
@@ -2887,7 +2887,7 @@ function viewReports(){
     '<div class="stat"><div class="k">'+paidWord()+'</div><div class="v">'+money(t.paid)+'</div></div>'+
     '<div class="stat hi"><div class="k">الباقي</div><div class="v">'+money(t.rest)+'</div></div>'+
   '</div>'+
-  '<div class="hint" style="margin-top:2px">إجمالي الوزن: '+kgText(t.kg)+' ('+tonsText(t.kg)+') · تسليم نقدية: '+money(t.cash)+' · مصروفات: '+money(t.exp)+'</div>';
+  '<div class="hint" style="margin-top:2px">إجمالي الوزن: '+kgText(t.kg)+' ('+tonsText(t.kg)+') · الواصل نقدي: '+money(t.cash)+' · مصروفات: '+money(t.exp)+'</div>';
 
   var rows=reportRows(REP_KIND);
   if(REP_Q){
