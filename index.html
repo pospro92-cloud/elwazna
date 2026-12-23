@@ -478,7 +478,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.5.0</span>
+    <span class="vertag" id="verTag">v1.5.1</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -2876,16 +2876,16 @@ function viewReports(){
     '<div class="hint" style="margin:8px 0 0">لو كتبت اسم مزارع، التقرير بيوريك الجمعية اللي اتسجل فيها وكل حركاته.</div>'+
   '</div>'+
   '</div>'+
+  '<div class="chips rep-tabs" style="margin-top:14px">'+REP_KINDS.map(function(k){
+    return '<button class="chip'+(REP_KIND===k[0]?' on':'')+'" data-act="rep-tab" data-rep="'+k[0]+'">'+k[1]+'</button>';
+  }).join('')+'</div>'+
   '<div class="stats">'+
     '<div class="stat"><div class="k">عدد الحركات</div><div class="v">'+num(t.count)+'</div></div>'+
     '<div class="stat"><div class="k">إجمالي المبلغ</div><div class="v">'+money(t.amount)+'</div></div>'+
     '<div class="stat"><div class="k">'+paidWord()+'</div><div class="v">'+money(t.paid)+'</div></div>'+
     '<div class="stat hi"><div class="k">الباقي</div><div class="v">'+money(t.rest)+'</div></div>'+
   '</div>'+
-  '<div class="hint" style="margin-top:2px">إجمالي الوزن: '+kgText(t.kg)+' ('+tonsText(t.kg)+') · تسليم نقدية: '+money(t.cash)+' · مصروفات: '+money(t.exp)+'</div>'+
-  '<div class="chips rep-tabs" style="margin-top:14px">'+REP_KINDS.map(function(k){
-    return '<button class="chip'+(REP_KIND===k[0]?' on':'')+'" data-act="rep-tab" data-rep="'+k[0]+'">'+k[1]+'</button>';
-  }).join('')+'</div>';
+  '<div class="hint" style="margin-top:2px">إجمالي الوزن: '+kgText(t.kg)+' ('+tonsText(t.kg)+') · تسليم نقدية: '+money(t.cash)+' · مصروفات: '+money(t.exp)+'</div>';
 
   var rows=reportRows(REP_KIND);
   if(REP_Q){
