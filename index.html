@@ -1256,13 +1256,65 @@ function viewAssoc(sid){
 }
 
 /* ===== شاشة الجهات ===== */
+var ASSOC_Q='', ASSOC_FROM='', ASSOC_TO='';
+function assocRange(){ return (ASSOC_FROM||ASSOC_TO) ? {from:ASSOC_FROM,to:ASSOC_TO} : null; }
+function assocRangeLabel(){
+  if(!ASSOC_FROM && !ASSOC_TO) return 'كل الفترة';
+  return 'من '+(ASSOC_FROM?isoToDisp(ASSOC_FROM):'البداية')+' إلى '+(ASSOC_TO?isoToDisp(ASSOC_TO):'النهاردة');
+}
+function assocFarmerNames(sid, rg){
+  var out=[], seen={};
+  DB.moves.forEach(function(m){
+    if(m.kind!=='load') return;
+    if((m.supply||'khairat')!==sid) return;
+    if(rg && !inRangeR(m,rg)) return;
+    var n=(m.farmer||m.person||'').trim();
+    if(n && !seen[n]){ seen[n]=1; out.push(n); }
+  });
+  return out;
+}
+function wireAssocs(){
+  var q=document.getElementById('assocQ');
+  if(q) q.addEventListener('input', function(){ ASSOC_Q=q.value; renderKeep(); });
+  [['assocFrom','ASSOC_FROM'],['assocTo','ASSOC_TO']].forEach(function(pair){
+    var el=document.getElementById(pair[0]);
+    if(!el) return;
+    var apply=function(){
+      if(pair[1]==='ASSOC_FROM') ASSOC_FROM=el.value; else ASSOC_TO=el.value;
+      renderKeep();
+    };
+    el.addEventListener('change',apply);
+    el.addEventListener('input',apply);
+  });
+}
 function viewAssocs(){
   setTop({title:'الجهات', sub:'الجمعيات الزراعية', back:true, noMenu:true});
-  var list=assocSupplies();
+  var rg=assocRange();
+  var q=String(ASSOC_Q||'').trim();
+  var list=assocSupplies().filter(function(sp){
+    if(!q) return true;
+    if(String(sp.label||'').indexOf(q)>=0) return true;
+    return assocFarmerNames(sp.id, rg).some(function(n){ return n.indexOf(q)>=0; });
+  });
   var h='';
+  h+='<div class="card" style="padding:14px 16px;margin-bottom:12px">'+
+      '<label class="f" style="margin-top:0" for="assocQ">بحث</label>'+
+      '<input class="inp" id="assocQ" placeholder="اسم الجمعية أو اسم المزارع" value="'+esc(ASSOC_Q||'')+'">'+
+      '<div class="row2" style="margin-top:10px">'+
+        '<div><label class="f" style="margin-top:0" for="assocFrom">من تاريخ</label>'+
+          '<input class="inp" type="date" id="assocFrom" value="'+esc(ASSOC_FROM||'')+'"></div>'+
+        '<div><label class="f" style="margin-top:0" for="assocTo">إلى تاريخ</label>'+
+          '<input class="inp" type="date" id="assocTo" value="'+esc(ASSOC_TO||'')+'"></div>'+
+      '</div>'+
+      ((rg||q)? '<div class="chips" style="margin-top:10px"><button class="chip" data-act="assoc-clear">مسح البحث والتاريخ</button></div>' : '')+
+      '<div class="hint" style="margin-top:8px">'+(rg? 'الأرقام تحت على الفترة: '+esc(assocRangeLabel())+' — مش إجمالي كل الفترة.' : 'الأرقام تحت على كل الفترة.')+'</div>'+
+    '</div>';
   h+='<div class="card empty" style="margin-bottom:12px"><b>الجمعيات مفتوحة</b>أي اسم جمعية تكتبه في الحركة هيظهر هنا لوحده بالاسم ده.</div>';
+  if(!list.length){
+    h+='<div class="card empty"><b>مفيش نتايج</b>مفيش جمعية بالاسم ده'+(rg?' في الفترة دي':'')+'.</div>';
+  }
   h+='<div class="glist">'+list.map(function(sp){
-    var t=assocStats(sp.id), col=partyColor(sp.id);
+    var t=assocStats(sp.id, rg), col=partyColor(sp.id);
     var gs=DB.groups.filter(function(g){ return supplyOfGroup(g.id)===sp.id; }).length;
     return '<div class="assoc" data-act="open-assoc" data-id="'+esc(sp.id)+'" style="border-color:'+col+'22">'+
       '<div class="ah"><b style="color:'+col+'">'+esc(sp.label)+'</b><span class="chev">‹</span></div>'+
@@ -1274,7 +1326,7 @@ function viewAssocs(){
     '</div>';
   }).join('')+'</div>';
   /* حركات الشراء القديمة (أراضي الملاك) — للعرض بس، ومش جمعية ولا بتدخل في الربح */
-  var legacy=DB.moves.filter(function(m){ return m.kind==='load' && m.supply==='amlk'; });
+  var legacy=DB.moves.filter(function(m){ return m.kind==='load' && m.supply==='amlk' && (!rg || inRangeR(m,rg)) && !q; });
   if(legacy.length){
     var lkg=0, lamt=0, lpaid=0;
     legacy.forEach(function(m){ lkg+=(m.kg||0); lamt+=(m.total||0); lpaid+=(m.ownerCash||0); });
@@ -3625,7 +3677,7 @@ function render(){
   if(r.name==='home') v.innerHTML=viewHome();
   else if(r.name==='group'){ v.innerHTML=viewGroup(r.id); }
   else if(r.name==='assoc'){ v.innerHTML=viewAssoc(r.id); }
-  else if(r.name==='assocs'){ v.innerHTML=viewAssocs(); }
+  else if(r.name==='assocs'){ v.innerHTML=viewAssocs(); wireAssocs(); }
   else if(r.name==='load'){ v.innerHTML=viewLoadNew(); wireLoad(); }
   else if(r.name==='edit'){ v.innerHTML=viewLoadEdit(r.id); wireLoadEdit(moveById(r.id)); }
   else if(r.name==='pay'){ v.innerHTML=viewPay(r.id); wirePay(); }
@@ -3673,6 +3725,7 @@ document.addEventListener('click',function(ev){
     else if(act==='new-cexp'){ go('#/cexp/'+id); }
     else if(act==='new-cash'){ go('#/cash/'+(id||'')); }
     else if(act==='save-cash'){ saveCashName(); }
+    else if(act==='assoc-clear'){ ASSOC_Q=''; ASSOC_FROM=''; ASSOC_TO=''; render(); }
     else if(act==='cash-kind'){ CASHKIND=el.getAttribute('data-kind')||'farmer'; CASHTARGET=(CASHKIND==='crew')?'crew':((CASHKIND==='assoc')?'assoc':'person'); CASHDIR=(CASHKIND==='crew')?'out':'in'; render(); }
     else if(act==='save-exp'){ saveExp(); }
     else if(act==='cash-tab'){ CASHTAB=el.getAttribute('data-tab')||'cash'; render(); }
