@@ -478,7 +478,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.5.6</span>
+    <span class="vertag" id="verTag">v1.6.1</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -2008,6 +2008,7 @@ function saveLoadEdit(id){
   m.person=(mode==='khairat')?assocName:farmer;
   m.extra=card; m.owner=farmer;
   m.groupId=gid; m.groupName=g?(g.name):(m.groupName||'');
+  m.up=Date.now();
   pickRemember('driver', driver); pickRemember('car', car);
   if(driver && car){ DB.lists=DB.lists||{}; DB.lists['carOf:'+driver]=[car]; }
   save(); go('#/group/'+gid); render(); toast('تم تعديل الحركة');
@@ -2237,7 +2238,7 @@ function viewAccounts(){
 }
 function accsLoad(){
   var el=document.getElementById('acctList'); if(!el) return;
-  var url=window.__SYNC_URL||'https://elwazna-sync.titanium92.workers.dev';
+  var url=window.__SYNC_URL||'https://elwazna-api.titanium92.workers.dev';
   el.innerHTML='<div class="muted">بيحمّل…</div>';
   fetch(url+'/admin/list',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:acctTok()})})
     .then(function(r){ return r.json(); })
@@ -2258,7 +2259,7 @@ function accsLoad(){
     .catch(function(){ el.innerHTML='<div class="muted">مفيش نت</div>'; });
 }
 function accsDownload(u){
-  var url=window.__SYNC_URL||'https://elwazna-sync.titanium92.workers.dev';
+  var url=window.__SYNC_URL||'https://elwazna-api.titanium92.workers.dev';
   toast('بينزّل نسخة '+u+'…');
   fetch(url+'/admin/backup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:acctTok(),u:u})})
     .then(function(r){ return r.json(); })
@@ -2276,7 +2277,7 @@ function accsDownload(u){
 function myUser(){ try{ var x=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); return (x&&x.u)||''; }catch(e){ return ''; } }
 function accsDelete(u){
   confirmSheet('حذف حساب '+u,'هيتشال الحساب من السيرفر ومعاه نسخة بياناته على السحابة، وهيتقفل الدخول عليه. البيانات اللي على تليفونه هو بس هي اللي تفضل. مفيش رجوع بعد الحذف.','احذف الحساب',function(){
-    var url=window.__SYNC_URL||'https://elwazna-sync.titanium92.workers.dev';
+    var url=window.__SYNC_URL||'https://elwazna-api.titanium92.workers.dev';
     fetch(url+'/admin/delete',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:acctTok(),u:u})})
       .then(function(r){ return r.json(); })
       .then(function(d){
@@ -2493,7 +2494,9 @@ function acctSheet(){
         '<button class="btn primary" data-act="acct-new" style="margin-top:4px">اعمل الحساب</button>'+
       '</div>'
     : '';
+  var __syncLine=''; try{ if(window.__syncLine) __syncLine=window.__syncLine(); }catch(e){}
   openSheet('<h3>الحساب</h3><p>غيّر اسم المستخدم أو كلمة المرور. بتتحدّث على السيرفر على طول.</p>'+
+    (__syncLine?('<div class="hint" id="syncLine" style="margin:0 0 10px">'+__syncLine+'</div>'):'')+
     '<label class="f" for="acu">اسم المستخدم</label><input class="inp" id="acu" value="'+esc(A.user?A.user():'')+'">'+
     '<label class="f" for="acp">كلمة المرور الجديدة</label><input class="inp" id="acp" type="password" placeholder="اكتب كلمة مرور جديدة">'+
     '<div class="hint" id="acmsg" style="min-height:18px"></div>'+
@@ -3708,6 +3711,7 @@ function saveCashEdit(id){
   m.note=((document.getElementById('ecNote')||{}).value||'').trim();
   if(m.kind==='cexp') m.desc=(((document.getElementById('ecDesc')||{}).value||'').trim())||CEXP_DEFAULT;
   if(m.kind==='pay'){ m.cash=m.amount; m.exp=0; }
+  m.up=Date.now();
   save(); closeSheet(); render(); toast('تم التعديل');
 }
 
@@ -3996,7 +4000,7 @@ document.addEventListener('click',function(ev){
     else if(act==='pin-price'){
       var pv=parseNum(document.getElementById('pt').value);
       if(!(pv>0)){ toast('اكتب سعر الطن الأول'); return; }
-      DB.settings=DB.settings||{}; DB.settings.tonPrice=pv; save();
+      DB.settings=DB.settings||{}; DB.settings.tonPrice=pv; DB.settings.updatedAt=Date.now(); save();
       updateLive();
       toast('تم تثبيت سعر الطن '+money(pv));
     }
@@ -4225,108 +4229,203 @@ render();
 </script>
 <script>
 (function(){
-  var SYNC_URL='https://elwazna-sync.titanium92.workers.dev';
-  window.__SYNC_URL=SYNC_URL;
-  var timer=null, busy=false;
-  /* المزامنة بمفتاح الحساب اللي داخل بس: مفيش حساب → مفيش مزامنة،
-     وحساب من غير مفتاح سحابي → بنوقف بدل ما نرفع بياناته على مفتاح تاني. */
-  function syncKey(){
-    var x=null;
-    try{ x=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); }catch(e){ return null; }
-    if(!x || !x.token) return null;
-    if(x.key && /^[A-Za-z0-9]{20,64}$/.test(x.key)) return x.key;
-    return null;
+  /* ===== المزامنة اختيارية بالكامل: لو أي حاجة مش متاحة أو حصل أي خطأ،
+     البرنامج بيفضل شغال على بيانات الجهاز ومفيش أي حاجة بتوقف الفتح ===== */
+  var APPVER='v1.6.1';
+  var URL0=(window.__SYNC_URL_TEST||'https://elwazna-api.titanium92.workers.dev');
+  var off=false, started=false, busy=false, again=false, timer=null, lastPull=0, pushedFirst=false;
+  try{ window.__SYNC_URL=URL0; }catch(e){}
+
+  function ls(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function gk(k){ return k+'@'+((typeof NS==='string')?NS:''); }
+  function gget(k,d){ var v=ls(gk(k)); return (v==null)?d:v; }
+  function gset(k,v){ lsSet(gk(k),v); }
+
+  function supported(){
+    try{
+      if(!window.fetch) return false;
+      if(typeof Promise!=='function') return false;
+      if(!window.JSON) return false;
+      if(!window.localStorage) return false;
+      try{ localStorage.setItem('__t','1'); localStorage.removeItem('__t'); }catch(e){ return false; }
+      return true;
+    }catch(e){ return false; }
   }
-  function devKey(){ return syncKey()||''; }
-  function isEmpty(){
-    try{ return !(DB && DB.moves && DB.moves.length) && !(DB && DB.groups && DB.groups.length); }catch(e){ return false; }
+  function ses(){ try{ return JSON.parse(ls('elwazna.ses')||'null'); }catch(e){ return null; } }
+  function tok(){ var x=ses(); return (x&&x.token)||''; }
+  function uname(){ var x=ses(); return (x&&x.u)||''; }
+  function onLine(){ try{ return navigator.onLine!==false; }catch(e){ return true; } }
+  function rev(){ var n=parseInt(gget('elwazna.rev','0'),10); return isNaN(n)?0:n; }
+  function setRev(n){ gset('elwazna.rev',String(n||0)); }
+  function isDirty(){ return gget('elwazna.dirty','0')==='1'; }
+  function setDirty(v){ gset('elwazna.dirty', v?'1':'0'); }
+  function stampOf(r){ return r?((r.up||r.createdAt||0)):0; }
+  function devTag(){ return ls('elwazna.dev.id')||''; }
+  function count(t){ try{ return (DB&&DB[t])?DB[t].length:0; }catch(e){ return 0; } }
+
+  function beat(tag, msg){
+    if(off) return;
+    try{
+      var body=JSON.stringify({v:APPVER,u:uname(),ua:String(navigator.userAgent||'').slice(0,300),msg:String(tag||'')+(msg?(': '+msg):''),
+        extra:'moves='+count('moves')+' groups='+count('groups')+' online='+(onLine()?1:0)+' sw='+((navigator.serviceWorker)?1:0)});
+      fetch(URL0+'/log',{method:'POST',headers:{'content-type':'application/json'},body:body}).catch(function(){});
+    }catch(e){}
   }
-  function push(){
-    if(!SYNC_URL || busy) return;
-    if(navigator.onLine===false) return;
-    var sk=syncKey(); if(!sk) return;
-    busy=true;
-    var body=JSON.stringify(DB);
-    var tk=''; try{ var __x=JSON.parse(localStorage.getItem('elwazna.ses')||'null'); tk=(__x&&__x.token)||''; }catch(e){}
-    fetch(SYNC_URL+'/backup?k='+encodeURIComponent(sk),{
-      method:'PUT', headers:{'content-type':'application/json','x-elwazna-token':tk}, body:body
-    }).then(function(r){
-      if(r.status===401 || r.status===403){
-        var uu=''; try{ uu=JSON.parse(localStorage.getItem('elwazna.ses')||'{}').u||''; }catch(e){}
-        fetch(SYNC_URL+'/me',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:tk,u:uu})})
-          .then(function(r2){ return r2.json(); })
-          .then(function(d2){ if(window.__acctLock) window.__acctLock((d2&&d2.error==='closed')?'الحساب دا اتقفل. كلم الدعم.':'انتهت الجلسة. ادخل تاني.'); })
-          .catch(function(){ if(window.__acctLock) window.__acctLock('الحساب دا اتقفل. كلم الدعم.'); });
-        return false;
-      }
-      return r.ok;
-    }).then(function(ok){
-      if(ok){ if(!DB.settings) DB.settings={}; DB.settings.cloudAt=Date.now(); }
-    }).catch(function(){}).then(function(){ busy=false; });
+
+  /* حرس: أي فشل متكرر في طبقة المزامنة نفسها بيطفيها على الجهاز ده نهائيًا
+     (البرنامج بيفضل شغال على بيانات الجهاز زي v1.5.6) */
+  function syncFail(why){
+    try{
+      off=true;
+      var n=parseInt(ls('elwazna.syncfail')||'0',10)+1;
+      lsSet('elwazna.syncfail',String(n));
+      if(n>=2) lsSet('elwazna.safemode','1');
+      beat('syncfail:'+why);
+    }catch(e){}
   }
-  function mergeRemote(remote){
+  function guard(){
+    try{
+      if(ls('elwazna.safemode')==='1'){ off=true; }
+    }catch(e){}
+  }
+
+  function mergeData(remote){
     if(!remote || (!remote.moves && !remote.groups)) return false;
     var changed=false;
-    if(!DB.del) DB.del={moves:{},groups:{}};
+    if(!DB.del||typeof DB.del!=='object') DB.del={moves:{},groups:{}};
     if(!DB.del.moves) DB.del.moves={};
     if(!DB.del.groups) DB.del.groups={};
     var rd=(remote.del&&remote.del.moves)||{}, rg=(remote.del&&remote.del.groups)||{};
-    Object.keys(rd).forEach(function(k){ if(!DB.del.moves[k] || rd[k]>DB.del.moves[k]) DB.del.moves[k]=rd[k]; });
-    Object.keys(rg).forEach(function(k){ if(!DB.del.groups[k] || rg[k]>DB.del.groups[k]) DB.del.groups[k]=rg[k]; });
-    var haveM={}, haveG={};
-    (DB.moves||[]).forEach(function(m){ haveM[m.id]=1; });
-    (DB.groups||[]).forEach(function(g){ haveG[g.id]=1; });
-    (remote.groups||[]).forEach(function(g){
-      if(!g || !g.id || haveG[g.id] || DB.del.groups[g.id]) return;
-      DB.groups.push(g); haveG[g.id]=1; changed=true;
-    });
-    (remote.moves||[]).forEach(function(m){
-      if(!m || !m.id || haveM[m.id] || DB.del.moves[m.id]) return;
-      if(m.groupId && DB.del.groups[m.groupId]) return;
-      DB.moves.push(m); haveM[m.id]=1; changed=true;
-    });
-    if(changed) migrateMoves(DB.moves);
-    var b1=DB.groups.length, b2=DB.moves.length;
-    DB.groups=DB.groups.filter(function(g){ return !DB.del.groups[g.id]; });
-    DB.moves=DB.moves.filter(function(m){ return !DB.del.moves[m.id] && !(m.groupId && DB.del.groups[m.groupId]); });
-    if(DB.groups.length!==b1 || DB.moves.length!==b2) changed=true;
-    var c1=DB.counter||0, c2=remote.counter||0;
-    if(c2>c1){ DB.counter=c2; changed=true; }
-    var rs=remote.settings||{}, ls=DB.settings||{};
-    var rt=rs.updatedAt||0, lt=ls.updatedAt||0;
-    if(rt>lt){
-      Object.keys(rs).forEach(function(k){ if(k!=='cloudAt') ls[k]=rs[k]; });
-      DB.settings=ls; changed=true;
+    var k;
+    for(k in rd){ if(rd.hasOwnProperty(k)){ if(!DB.del.moves[k]||rd[k]>DB.del.moves[k]){ DB.del.moves[k]=rd[k]; changed=true; } } }
+    for(k in rg){ if(rg.hasOwnProperty(k)){ if(!DB.del.groups[k]||rg[k]>DB.del.groups[k]){ DB.del.groups[k]=rg[k]; changed=true; } } }
+    function index(arr){ var m={},i; for(i=0;i<(arr||[]).length;i++){ if(arr[i]&&arr[i].id) m[arr[i].id]=arr[i]; } return m; }
+    var lg=index(DB.groups), lm=index(DB.moves), i2, cur, g, m;
+    function copyInto(dst, src){ var kk; for(kk in dst){ if(dst.hasOwnProperty(kk) && !(kk in src)) delete dst[kk]; } for(kk in src){ if(src.hasOwnProperty(kk)) dst[kk]=src[kk]; } }
+    for(i2=0;i2<(remote.groups||[]).length;i2++){
+      g=remote.groups[i2];
+      if(!g||!g.id||DB.del.groups[g.id]) continue;
+      cur=lg[g.id];
+      if(!cur){ DB.groups.push(g); lg[g.id]=g; changed=true; }
+      else if(stampOf(g)>stampOf(cur)){ copyInto(cur,g); changed=true; }
     }
+    for(i2=0;i2<(remote.moves||[]).length;i2++){
+      m=remote.moves[i2];
+      if(!m||!m.id||DB.del.moves[m.id]) continue;
+      if(m.groupId && DB.del.groups[m.groupId]) continue;
+      cur=lm[m.id];
+      if(!cur){ DB.moves.push(m); lm[m.id]=m; changed=true; }
+      else if(stampOf(m)>stampOf(cur)){ copyInto(cur,m); changed=true; }
+    }
+    var b1=DB.groups.length, b2=DB.moves.length;
+    DB.groups=DB.groups.filter(function(x){ return !DB.del.groups[x.id]; });
+    DB.moves=DB.moves.filter(function(x){ return !DB.del.moves[x.id] && !(x.groupId&&DB.del.groups[x.groupId]); });
+    if(DB.groups.length!==b1||DB.moves.length!==b2) changed=true;
+    var rs=remote.settings||{}, lsx=DB.settings||{};
+    if((rs.updatedAt||0)>(lsx.updatedAt||0)){
+      for(k in rs){ if(rs.hasOwnProperty(k) && k!=='cloudAt' && k!=='syncAt') lsx[k]=rs[k]; }
+      DB.settings=lsx; changed=true;
+    }
+    if(remote.lists && typeof remote.lists==='object'){
+      DB.lists=DB.lists||{};
+      for(k in remote.lists){
+        if(!remote.lists.hasOwnProperty(k)) continue;
+        var a=(DB.lists[k]&&DB.lists[k].slice)?DB.lists[k].slice():[], b=remote.lists[k]||[], add=false, z;
+        if(!b.length) continue;
+        for(z=0;z<b.length;z++){ if(a.indexOf(b[z])<0){ a.push(b[z]); add=true; } }
+        if(add){ DB.lists[k]=a.slice(0,80); changed=true; }
+      }
+    }
+    if((remote.counter||0)>(DB.counter||0)){ DB.counter=remote.counter; changed=true; }
+    if(changed){ try{ migrateMoves(DB.moves); }catch(e){} fixNumbers(); }
     return changed;
   }
+  function fixNumbers(){
+    var seen={}, max=DB.counter||0;
+    DB.moves.slice().sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); }).forEach(function(m){
+      if(typeof m.no!=='number'||seen[m.no]) m.no=++max;
+      seen[m.no]=1;
+      if(m.no>max) max=m.no;
+    });
+    DB.counter=Math.max(DB.counter||0,max);
+  }
+  function localSave(){ window.__merging=true; try{ save(); }catch(e){} window.__merging=false; }
+
+  function push(){
+    if(off||!tok()||!onLine()||busy) return;
+    busy=true;
+    var first=(rev()===0 && !pushedFirst), payload;
+    try{ payload=JSON.stringify({rev:rev(), data:DB, first:first?1:0, device:devTag(), u:uname()}); }
+    catch(e){ busy=false; return; }
+    if(payload.length>1500000){ busy=false; return; }
+    fetch(URL0+'/state',{method:'PUT',headers:{'content-type':'application/json','authorization':'Bearer '+tok()},body:payload})
+      .then(function(r){ return r.json().then(function(d){ return {s:r.status,d:d}; }); })
+      .then(function(x){
+        if(x.s===200&&x.d&&x.d.ok){ if(first) pushedFirst=true; setRev(x.d.rev); setDirty(false); gset('elwazna.syncAt',String(Date.now())); }
+        else if(x.s===409&&x.d&&x.d.data){
+          var remote=null; try{ remote=JSON.parse(x.d.data); }catch(e){}
+          if(remote){ var ch=mergeData(remote); setRev(x.d.rev); setDirty(true); localSave(); if(ch){ try{ render(); }catch(e){} } }
+        } else if(x.s===401){ off=true; beat('sync401'); }
+        else { setDirty(true); }
+      })
+      .catch(function(){ setDirty(true); })
+      .then(function(){ busy=false; if(again){ again=false; push(); } });
+  }
   function pull(){
-    if(!SYNC_URL) return;
-    if(navigator.onLine===false) return;
-    var pk=syncKey(); if(!pk) return;
-    fetch(SYNC_URL+'/backup?k='+encodeURIComponent(pk),{cache:'no-store'}).then(function(r){
-      if(!r.ok) return null;
-      return r.json();
-    }).then(function(d){
-      if(!d) return;
-      var wasEmpty=isEmpty();
-      var ch=mergeRemote(d);
-      if(ch){
-        save();
-        try{ render(); }catch(e){}
-        try{ toast(wasEmpty?'رجّعت نسختك من السحابة':'اتزامنت مع السحابة'); }catch(e){}
-      }
-    }).catch(function(){});
+    if(off||!tok()||!onLine()) return;
+    lastPull=Date.now();
+    fetch(URL0+'/state?u='+encodeURIComponent(uname())+'&_='+Date.now(),{cache:'no-store',headers:{'authorization':'Bearer '+tok()}})
+      .then(function(r){ return r.json().then(function(d){ return {s:r.status,d:d}; }); })
+      .then(function(x){
+        if(x.s===401){ off=true; beat('pull401'); return; }
+        if(x.s!==200||!x.d||!x.d.ok) return;
+        var remote=null; try{ remote=JSON.parse(x.d.data); }catch(e){}
+        if(!remote){ setRev(x.d.rev||0); if(count('moves')||count('groups')) push(); return; }
+        var ch=mergeData(remote);
+        setRev(x.d.rev||0);
+        if(ch){ localSave(); try{ render(); }catch(e){} }
+        if(isDirty()||ch) push();
+      })
+      .catch(function(){});
   }
-  window.__syncMerge=mergeRemote;
-  window.__syncPush=function(){ if(!SYNC_URL) return; if(timer) clearTimeout(timer); timer=setTimeout(push, 8000); };
+
+  window.__syncPush=function(){ if(off) return; setDirty(true); if(timer) clearTimeout(timer); timer=setTimeout(push,2000); };
   window.__syncPull=pull;
-  window.__syncStatus=function(){ return { url:SYNC_URL, key:devKey(), on:!!syncKey(), at:(DB.settings&&DB.settings.cloudAt)||0 }; };
-  if(SYNC_URL){
-    window.addEventListener('online', push);
-    document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') push(); });
-    setTimeout(pull, 1200);
+  window.__syncStatus=function(){ return {on:!off&&!!tok(), dirty:isDirty(), rev:rev(), at:parseInt(gget('elwazna.syncAt','0'),10)||0, url:URL0}; };
+  window.__syncLine=function(){
+    var st=window.__syncStatus();
+    if(off) return 'المزامنة متوقفة على الجهاز ده — البيانات بتتحفظ على الجهاز.';
+    if(!st.on) return 'مش داخل بحساب — البيانات على الجهاز بس.';
+    if(!onLine()) return 'مفيش نت دلوقتي — الشغل بيتحفظ على الجهاز وهيتزامن لما النت يرجع.';
+    if(st.dirty) return 'فيه تعديلات لسه بتترفع…';
+    return 'متزامن مع السيرفر'+(st.at?(' — آخر مزامنة '+new Date(st.at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})):'');
+  };
+
+  function start(){
+    if(started||off) return;
+    started=true;
+    try{
+      beat('ready');
+      if(!tok()) return;
+      if(isDirty()||rev()===0) push(); else pull();
+      window.addEventListener('online', function(){ try{ push(); }catch(e){} });
+      document.addEventListener('visibilitychange', function(){
+        try{ if(document.visibilityState==='hidden'){ push(); } else if(onLine() && (Date.now()-lastPull)>60000){ pull(); } }catch(e){}
+      });
+      setInterval(function(){ try{ if(isDirty()&&onLine()) push(); }catch(e){} }, 20000);
+      setInterval(function(){ try{ if(onLine()&&!isDirty()&&(Date.now()-lastPull)>60000&&document.visibilityState!=='hidden') pull(); }catch(e){} }, 60000);
+    }catch(e){ syncFail('start'); }
   }
+
+  try{
+    guard();
+    if(!supported()){ off=true; }
+    else { beat('boot'); }
+    if(document.readyState==='complete') setTimeout(start,2500);
+    else window.addEventListener('load', function(){ setTimeout(start,2500); });
+    window.addEventListener('error', function(ev){ try{ if(ev && ev.message){ beat('jserr', ev.message); } }catch(e){} });
+  }catch(e){ off=true; }
 })();
 </script>
 <script>
@@ -4383,7 +4482,6 @@ render();
     }catch(e){}
     return;
   }
-  var act=readAct();
   var panelAct=document.getElementById('panelAct'), panelLogin=document.getElementById('panelLogin');
   function showLogin(){
     panelAct.hidden=true; panelLogin.hidden=false;
@@ -4392,7 +4490,9 @@ render();
     if(u) u.value='';
     if(pw) pw.value='';
   }
-  if(act){ showLogin(); }
+  /* التفعيل بقى على مستوى الحساب: أي جهاز يدخل بنفس الاسم وكلمة المرور بيشوف نفس البيانات */
+  if(panelAct) panelAct.hidden=true;
+  showLogin();
   var btn=document.getElementById('actBtn'), inp=document.getElementById('actInput');
   var err=document.getElementById('actErr'), okEl=document.getElementById('actOk');
   if(document.getElementById('lockMsg')) document.getElementById('lockMsg').textContent='أول مرة على الجهاز دا — ادخل كود التفعيل لسنة '+curYear();
@@ -4483,7 +4583,7 @@ render();
 })();
 </script>
 <script>
-if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').then(function(){ initAutoUpdate(); }).catch(function(){}); }); }
+if(navigator.serviceWorker && navigator.serviceWorker.register){ window.addEventListener('load', function(){ try{ navigator.serviceWorker.register('sw.js').then(function(){ initAutoUpdate(); }).catch(function(){}); }catch(e){} }); }
 </script>
 </body>
 </html>
