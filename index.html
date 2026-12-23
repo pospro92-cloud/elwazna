@@ -1702,7 +1702,7 @@ function saveCexp(gid){
 }
 
 /* ===== تسجيل حركة ===== */
-var LOAD_MODE='';
+var LOAD_MODE='', MULTI_FORCED=false;
 var WORK_ALL=true;
 var WORK_SEL=WORKS.slice();
 var ROW_ORD=['الأولى','التانية','التالتة','الرابعة','الخامسة','السادسة','السابعة','الثامنة'];
@@ -1719,7 +1719,7 @@ function rowHtml(preset,i){
       : '')+
     '<input class="inp rowgname" placeholder="اسم المجموعة" style="display:'+(needName?'block':'none')+';margin-top:'+(DB.groups.length?'8px':'0')+'">'+
     '</div></div>'+
-    '<div class="fl"><label class="f">الوزن</label><div class="fx"><input class="inp rowkg" inputmode="decimal" placeholder="0"></div></div>'+
+    '<div class="fl"><label class="f">الوزن <em>(كجم)</em></label><div class="fx"><input class="inp rowkg" inputmode="decimal" placeholder="مثال: 10000"></div></div>'+
     '<div class="conv rowton">0 طن</div>'+
   '</div>';
 }
@@ -1745,9 +1745,12 @@ function fldPlain(id, label, ph, attrs){
 function khModeNow(){ return !!(inVal('farmer') && inVal('assocName') && inVal('card')); }
 function weightHTML(mode, kgVal){
   if(mode==='one'){
-    return '<div class="fl" style="margin-top:0"><label class="f" for="assocKg">الوزن</label>'+
-      '<div class="fx"><input class="inp" id="assocKg" inputmode="decimal" placeholder="0" value="'+esc(kgVal||'')+'"></div></div>'+
-      '<div class="conv" id="assocKgTons">0 طن</div>';
+    return '<div class="fl" style="margin-top:0"><label class="f">اسم المجموعة</label>'+
+        '<div class="fx"><input class="inp" id="gnameOne" placeholder="اسم المجموعة (لو سايبه فاضي: اسم الجمعية)"></div></div>'+
+      '<div class="fl"><label class="f" for="assocKg">الوزن <em>(كجم)</em></label>'+
+      '<div class="fx"><input class="inp" id="assocKg" inputmode="decimal" placeholder="مثال: 10000" value="'+esc(kgVal||'')+'"></div></div>'+
+      '<div class="conv" id="assocKgTons">0 طن</div>'+
+      '<button type="button" class="btn ghost addrow" data-act="add-group-row">إضافة مجموعة أخرى</button>';
   }
   return '<div id="rowsList">'+rowHtml('')+'</div>'+
     '<button type="button" class="btn ghost addrow" data-act="add-row">إضافة مجموعة أخرى</button>';
@@ -1784,11 +1787,13 @@ function refreshWeight(force){
   var wrap=document.getElementById('weightWrap');
   if(!wrap) return;
   var kind=(wrap.getAttribute('data-kind')||'assoc');
-  var mode = khModeNow() ? 'one' : 'crews';
+  var mode = (MULTI_FORCED ? 'crews' : (khModeNow() ? 'one' : 'crews'));
   if(mode===LOAD_MODE && !force) return;
-  var prevKg='', prevRows=[];
+  var prevKg='', prevRows=[], prevGname='';
   var one=document.getElementById('assocKg');
   if(one) prevKg=one.value;
+  var gOne=document.getElementById('gnameOne');
+  if(gOne) prevGname=gOne.value;
   rowEls().forEach(function(c){
     prevRows.push({gid:(c.querySelector('.rowgroup')||{}).value||'', name:(c.querySelector('.rowgname')||{}).value||'', kg:(c.querySelector('.rowkg')||{}).value||''});
   });
@@ -1797,6 +1802,8 @@ function refreshWeight(force){
     var sum=0;
     prevRows.forEach(function(r){ sum+=parseNum(r.kg); });
     wrap.innerHTML=weightHTML('one', prevKg || (sum>0? String(sum) : ''));
+    var gOneNew=document.getElementById('gnameOne');
+    if(gOneNew && prevGname) gOneNew.value=prevGname;
   } else {
     wrap.innerHTML=weightHTML('crews','');
     if(prevRows.length){
@@ -1816,7 +1823,7 @@ function refreshWeight(force){
 }
 function viewLoadNew(){
   var isBuy = false;
-  LOAD_MODE='';
+  LOAD_MODE=''; MULTI_FORCED=false;
   setTop({title:'تسجيل حركة', sub:'توريد جديد', back:true, noMenu:true});
   var pinned = DB.settings && DB.settings.tonPrice ? num(DB.settings.tonPrice) : '';
   var nextNo = (DB.counter||0)+1;
@@ -3252,11 +3259,12 @@ function saveLoad(){
     if(!assocName){ toast('اكتب اسم الجمعية'); var ae=document.getElementById('assocName'); if(ae) ae.focus(); return; }
   }
   var loadId=uid(), out=[];
-  if(mode==='khairat'){
+  if(LOAD_MODE!=='crews'){
     var kg=parseNum(inVal('assocKg'));
+    var gnameOne=inVal('gnameOne')||assocName||KHAIRAT_LABEL;
     if(!(kg>0)){ toast('اكتب الوزن'); var ke=document.getElementById('assocKg'); if(ke) ke.focus(); return; }
-    if(!(pt>0)){ toast('اكتب سعر البيع للطن'); var pe=document.getElementById('pt'); if(pe) pe.focus(); return; }
-    out.push({gid:'', gname:assocName||KHAIRAT_LABEL, kg:kg, agreed:0,
+    if(mode==='khairat' && !(pt>0)){ toast('اكتب سعر البيع للطن'); var pe=document.getElementById('pt'); if(pe) pe.focus(); return; }
+    out.push({gid:'', gname:gnameOne, kg:kg, agreed:(mode==='khairat'?0:agreed),
       total:Math.round((kg/1000)*pt*100)/100, crewRate:pt});
   } else {
     if(!(pt>0) && !(agreed>0)){ toast('اكتب سعر البيع للطن أو مبلغ مقطوع'); var pe2=document.getElementById('pt'); if(pe2) pe2.focus(); return; }
@@ -3885,6 +3893,34 @@ document.addEventListener('click',function(ev){
       if(groupByName(nm)){ toast('فيه مجموعة بالاسم ده'); return; }
       DB.groups.push({id:uid(), name:nm, boss:'', workers:0, createdAt:Date.now()});
       save(); closeSheet(); render(); toast('تمت إضافة المجموعة');
+    }
+    else if(act==='add-group-row'){
+      var kgOne=inVal('assocKg'), nmOne=inVal('gnameOne');
+      MULTI_FORCED=true;
+      LOAD_MODE='crews';
+      var wrapG=document.getElementById('weightWrap');
+      if(wrapG){
+        var preset = (nmOne && !groupByName(nmOne)) ? '__new' : '';
+        wrapG.innerHTML=weightHTML('crews','');
+        var listG=document.getElementById('rowsList');
+        if(listG){
+          listG.innerHTML=rowHtml(preset, 1);
+          var first=document.querySelector('.rowcard');
+          if(first){
+            var kEl=first.querySelector('.rowkg'); if(kEl) kEl.value=kgOne||'';
+            var nEl=first.querySelector('.rowgname');
+            if(nEl && preset==='__new'){ nEl.style.display='block'; nEl.value=nmOne; }
+            bindRow(first);
+          }
+          /* المجموعة التانية بتتضاف على طول */
+          listG.insertAdjacentHTML('beforeend', rowHtml('', 2));
+          var cardsG=rowEls();
+          var lastG=cardsG[cardsG.length-1];
+          if(lastG) bindRow(lastG);
+        }
+      }
+      updateLive();
+      var agW=document.getElementById('agreedWrap'); if(agW) agW.style.display='block';
     }
     else if(act==='add-row'){
       var list=document.getElementById('rowsList');
