@@ -5,7 +5,7 @@
 <script>
 /* حارس النسخة: قبل أي حاجة تترسم، بنتأكد من نسخة السيرفر. نسخة قديمة مايشتغلش خالص */
 (function(){
-  var V='v1.7.3';
+  var V='v1.7.4';
   var GK='elwazna.verGuard';
   var guarded=false; try{ guarded=sessionStorage.getItem(GK)==='1'; }catch(e){}
   var st=null;
@@ -532,7 +532,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.7.3</span>
+    <span class="vertag" id="verTag">v1.7.4</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -2310,7 +2310,7 @@ function accsLoad(){
           '<div class="muted" style="font-size:13px">'+cnt+' · آخر نسخة '+when+'</div></div>'+
           '<button class="btn ghost small" data-act="accs-dl" data-u="'+esc(a.u)+'">نزّل نسخة</button>'+
           sus+
-          (me?'':'<button class="btn danger small" data-act="accs-del" data-u="'+esc(a.u)+'">حذف</button>')+'</div>';
+          ((me||a.admin)?'':'<button class="btn danger small" data-act="accs-del" data-u="'+esc(a.u)+'">حذف</button>')+'</div>';
       }).join('');
       el.innerHTML='<div class="muted" style="font-size:13px;margin-bottom:6px">'+num(d.count)+' حساب</div>'+rows;
     })
@@ -4307,7 +4307,7 @@ render();
 (function(){
   /* ===== المزامنة اختيارية بالكامل: لو أي حاجة مش متاحة أو حصل أي خطأ،
      البرنامج بيفضل شغال على بيانات الجهاز ومفيش أي حاجة بتوقف الفتح ===== */
-  var APPVER='v1.7.3';
+  var APPVER='v1.7.4';
   var URL0=(window.__SYNC_URL_TEST||'https://elwazna-api.titanium92.workers.dev');
   var off=false, offWhy='', started=false, busy=false, again=false, timer=null, lastPull=0, pushedFirst=false;
   try{ window.__SYNC_URL=URL0; }catch(e){}
