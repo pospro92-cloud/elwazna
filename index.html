@@ -445,7 +445,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
 <script>
 /* النسخة المنزّلة بتقارن نفسها بالسيرفر. لو قديمة: تنضّف الكاش وتعمل تحديث واحد بس (مفيش لوب) */
 (function(){
-  var V='v1.6.2', done=false;
+  var V='v1.7.0', done=false;
   function bar(msg){ try{
     var d=document.createElement('div');
     d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7A5200;color:#fff;font:600 14px/1.6 Tahoma,Arial,sans-serif;padding:10px 14px;text-align:center';
@@ -522,7 +522,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.6.2</span>
+    <span class="vertag" id="verTag">v1.7.0</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -4278,7 +4278,7 @@ render();
 (function(){
   /* ===== المزامنة اختيارية بالكامل: لو أي حاجة مش متاحة أو حصل أي خطأ،
      البرنامج بيفضل شغال على بيانات الجهاز ومفيش أي حاجة بتوقف الفتح ===== */
-  var APPVER='v1.6.2';
+  var APPVER='v1.7.0';
   var URL0=(window.__SYNC_URL_TEST||'https://elwazna-api.titanium92.workers.dev');
   var off=false, offWhy='', started=false, busy=false, again=false, timer=null, lastPull=0, pushedFirst=false;
   try{ window.__SYNC_URL=URL0; }catch(e){}
@@ -4577,10 +4577,15 @@ render();
   function unlock(){ var el=document.getElementById('lockScreen'); if(el) el.remove(); }
   function curYear(){ return new Date().getFullYear(); }
   function readAct(){ try{ return JSON.parse(localStorage.getItem(ACK)||'null'); }catch(e){ return null; } }
+  /* القفل السنوي: الكود بيخص سنة واحدة. لو المتخزن أقدم من السنة الحالية (أو مفيش كود) البرنامج يقفل ويطلب كود السنة دي */
+  function actYear(){ var a=readAct(); var y=a?Number(a.y):0; return (y>0 && isFinite(y))?y:0; }
+  function needYearCode(){ return actYear() < curYear(); }
   var dev=devId();
   var devEl=document.getElementById('devCode');
   if(devEl) devEl.textContent=dev.slice(0,4)+'-'+dev.slice(4);
   var url=window.__SYNC_URL||'';
+  /* كود التفعيل بيتحقق منه السيرفر اللي فيه مسار /activate (نفس السر ونفس الخوارزمية) */
+  var actUrl=window.__ACT_URL||'https://elwazna-sync.titanium92.workers.dev';
   var SESK='elwazna.ses';
   function readSes(){ try{ return JSON.parse(localStorage.getItem(SESK)||'null'); }catch(e){ return null; } }
   function writeSes(o){ try{ localStorage.setItem(SESK, JSON.stringify(o)); }catch(e){} }
@@ -4594,7 +4599,8 @@ render();
   }
   window.__acctLock=function(msg){ lockOut(msg); };
   var ses=readSes();
-  if(ses && ses.token){
+  var needAct=needYearCode();   /* مفيش كود لسنة السنة دي = مفيش دخول، حتى لو فيه جلسة محفوظة على الجهاز */
+  if(!needAct && ses && ses.token){
     unlock(); defineAcct();
     /* نسأل السيرفر: الحساب لسه موجود؟ لو اتحذف أو الجلسة اتلغت نقفل على طول */
     try{
@@ -4623,22 +4629,34 @@ render();
     if(pw) pw.value='';
   }
   /* التفعيل بقى على مستوى الحساب: أي جهاز يدخل بنفس الاسم وكلمة المرور بيشوف نفس البيانات */
-  if(panelAct) panelAct.hidden=true;
-  showLogin();
+  if(needAct){
+    if(panelLogin) panelLogin.hidden=true;
+    if(panelAct) panelAct.hidden=false;
+  } else {
+    if(panelAct) panelAct.hidden=true;
+    showLogin();
+  }
   var btn=document.getElementById('actBtn'), inp=document.getElementById('actInput');
   var err=document.getElementById('actErr'), okEl=document.getElementById('actOk');
-  if(document.getElementById('lockMsg')) document.getElementById('lockMsg').textContent='أول مرة على الجهاز دا — ادخل كود التفعيل لسنة '+curYear();
+  if(document.getElementById('lockMsg')) document.getElementById('lockMsg').textContent = (needAct && (actYear()>0 || ses))
+    ? 'انتهى كود التفعيل — ادخل كود سنة '+curYear()+' الجديد'
+    : 'أول مرة على الجهاز دا — ادخل كود التفعيل لسنة '+curYear();
   function tryAct(){
     var v=norm(inp.value);
     if(v.length<8){ err.textContent='الكود ناقص'; return; }
     err.textContent=''; okEl.textContent='بيتحقق...';
-    fetch(url+'/activate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({k:dev,code:v})})
+    fetch(actUrl+'/activate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({k:dev,code:v})})
       .then(function(r){ return r.json(); })
       .then(function(d){
         if(d && d.ok && d.token){
           try{ localStorage.setItem(ACK, JSON.stringify({y:d.year||curYear(),token:d.token})); }catch(e){}
           okEl.textContent='تم تفعيل الجهاز';
-          setTimeout(function(){ okEl.textContent=''; showLogin(); var x=document.getElementById('uname'); if(x) x.focus(); },500);
+          setTimeout(function(){
+            okEl.textContent='';
+            var s2=readSes();
+            if(s2 && s2.token){ try{ location.reload(); return; }catch(e){} }
+            showLogin(); var x=document.getElementById('uname'); if(x) x.focus();
+          },500);
         } else {
           okEl.textContent='';
           err.textContent = (d && d.error==='wrong code') ? 'الكود مش صح' : 'مش قادر أتحقق، اتأكد من النت وجرب تاني';
