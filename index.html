@@ -5,7 +5,7 @@
 <script>
 /* حارس النسخة: قبل أي حاجة تترسم، بنتأكد من نسخة السيرفر. نسخة قديمة مايشتغلش خالص */
 (function(){
-  var V='v1.7.4';
+  var V='v1.7.5';
   var GK='elwazna.verGuard';
   var guarded=false; try{ guarded=sessionStorage.getItem(GK)==='1'; }catch(e){}
   var st=null;
@@ -141,6 +141,13 @@ main{flex:1;padding:4px 16px 120px}
 .btn.danger{background:var(--red-soft);color:var(--red);border-color:#F0D3CC}
 .btn.small{min-height:46px;font-size:15px;padding:0 14px;width:auto}
 .btn:disabled{opacity:.5}
+.accrow{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.accrow .accinfo{flex:1;min-width:0}
+@media (max-width:520px){
+  .accrow{flex-wrap:wrap;row-gap:8px}
+  .accrow .accinfo{flex:1 0 100%}
+  .accrow .btn.small{flex:1 1 0;min-width:0;padding:0 8px;white-space:nowrap}
+}
 label.f{display:block;margin:16px 0 6px;font-size:15px;font-weight:600;color:#33443B}
 label.f em{font-style:normal;font-weight:400;color:var(--muted);font-size:13px}
 .inp,select,textarea{
@@ -532,7 +539,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.7.4</span>
+    <span class="vertag" id="verTag">v1.7.5</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -2305,8 +2312,8 @@ function accsLoad(){
         var me=(a.u===myUser());
         var badge=a.closed?' <span style="font-size:12px;font-weight:700;color:#B3261E">· موقوف</span>':'';
         var sus=(!me&&!a.admin)?'<button class="btn ghost small" data-act="accs-suspend" data-u="'+esc(a.u)+'" data-on="'+(a.closed?'0':'1')+'">'+(a.closed?'تفعيل':'تعطيل')+'</button>':'';
-        return '<div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px dashed var(--line)">'+
-          '<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">'+esc(a.u)+(a.admin?' <span class="muted" style="font-size:12px">· أدمن</span>':'')+badge+'</div>'+
+        return '<div class="accrow">'+
+          '<div class="accinfo"><div style="font-weight:700;font-size:16px">'+esc(a.u)+(a.admin?' <span class="muted" style="font-size:12px">· أدمن</span>':'')+badge+'</div>'+
           '<div class="muted" style="font-size:13px">'+cnt+' · آخر نسخة '+when+'</div></div>'+
           '<button class="btn ghost small" data-act="accs-dl" data-u="'+esc(a.u)+'">نزّل نسخة</button>'+
           sus+
@@ -4307,7 +4314,7 @@ render();
 (function(){
   /* ===== المزامنة اختيارية بالكامل: لو أي حاجة مش متاحة أو حصل أي خطأ،
      البرنامج بيفضل شغال على بيانات الجهاز ومفيش أي حاجة بتوقف الفتح ===== */
-  var APPVER='v1.7.4';
+  var APPVER='v1.7.5';
   var URL0=(window.__SYNC_URL_TEST||'https://elwazna-api.titanium92.workers.dev');
   var off=false, offWhy='', started=false, busy=false, again=false, timer=null, lastPull=0, pushedFirst=false;
   try{ window.__SYNC_URL=URL0; }catch(e){}
