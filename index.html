@@ -5,7 +5,7 @@
 <script>
 /* حارس النسخة: قبل أي حاجة تترسم، بنتأكد من نسخة السيرفر. نسخة قديمة مايشتغلش خالص */
 (function(){
-  var V='v1.7.2';
+  var V='v1.7.3';
   var GK='elwazna.verGuard';
   var guarded=false; try{ guarded=sessionStorage.getItem(GK)==='1'; }catch(e){}
   var st=null;
@@ -532,7 +532,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.7.2</span>
+    <span class="vertag" id="verTag">v1.7.3</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -2302,15 +2302,33 @@ function accsLoad(){
       var rows=d.accounts.map(function(a){
         var when=a.backupAt?new Date(a.backupAt).toLocaleDateString('ar-EG'):'—';
         var cnt=(a.moves==null&&a.groups==null)?'مفيش نسخة على السيرفر':(num(a.moves||0)+' حركة · '+num(a.groups||0)+' مجموعة');
+        var me=(a.u===myUser());
+        var badge=a.closed?' <span style="font-size:12px;font-weight:700;color:#B3261E">· موقوف</span>':'';
+        var sus=(!me&&!a.admin)?'<button class="btn ghost small" data-act="accs-suspend" data-u="'+esc(a.u)+'" data-on="'+(a.closed?'0':'1')+'">'+(a.closed?'تفعيل':'تعطيل')+'</button>':'';
         return '<div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px dashed var(--line)">'+
-          '<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">'+esc(a.u)+(a.admin?' <span class="muted" style="font-size:12px">· أدمن</span>':'')+'</div>'+
+          '<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">'+esc(a.u)+(a.admin?' <span class="muted" style="font-size:12px">· أدمن</span>':'')+badge+'</div>'+
           '<div class="muted" style="font-size:13px">'+cnt+' · آخر نسخة '+when+'</div></div>'+
           '<button class="btn ghost small" data-act="accs-dl" data-u="'+esc(a.u)+'">نزّل نسخة</button>'+
-          (a.u===myUser()?'':'<button class="btn danger small" data-act="accs-del" data-u="'+esc(a.u)+'">حذف</button>')+'</div>';
+          sus+
+          (me?'':'<button class="btn danger small" data-act="accs-del" data-u="'+esc(a.u)+'">حذف</button>')+'</div>';
       }).join('');
       el.innerHTML='<div class="muted" style="font-size:13px;margin-bottom:6px">'+num(d.count)+' حساب</div>'+rows;
     })
     .catch(function(){ el.innerHTML='<div class="muted">مفيش نت</div>'; });
+}
+function accsSuspend(u,on){
+  var url=window.__SYNC_URL||'https://elwazna-api.titanium92.workers.dev';
+  fetch(url+'/admin/suspend',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:acctTok(),u:u,on:on?1:0})})
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(!d||!d.ok){
+        toast(d&&d.error==='admin'?'حساب الأدمن مش بيتوقف':(d&&d.error==='self'?'مش تقدر توقف حسابك':'مش قادر أغيّر حالة الحساب'));
+        return;
+      }
+      toast(on?'الحساب اتوقف':'الحساب اشتغل تاني');
+      accsLoad();
+    })
+    .catch(function(){ toast('مفيش نت'); });
 }
 function accsDownload(u){
   var url=window.__SYNC_URL||'https://elwazna-api.titanium92.workers.dev';
@@ -4139,6 +4157,7 @@ document.addEventListener('click',function(ev){
     else if(act==='accs-reload'){ accsLoad(); }
     else if(act==='accs-dl'){ accsDownload(el.getAttribute('data-u')); }
     else if(act==='accs-del'){ accsDelete(el.getAttribute('data-u')); }
+    else if(act==='accs-suspend'){ accsSuspend(el.getAttribute('data-u'), el.getAttribute('data-on')==='1'); }
     else if(act==='export'){ doExport(); }
     else if(act==='go-backup'){ location.hash='#/backup'; }
     else if(act==='acct-sheet'){ acctSheet(); }
@@ -4288,7 +4307,7 @@ render();
 (function(){
   /* ===== المزامنة اختيارية بالكامل: لو أي حاجة مش متاحة أو حصل أي خطأ،
      البرنامج بيفضل شغال على بيانات الجهاز ومفيش أي حاجة بتوقف الفتح ===== */
-  var APPVER='v1.7.2';
+  var APPVER='v1.7.3';
   var URL0=(window.__SYNC_URL_TEST||'https://elwazna-api.titanium92.workers.dev');
   var off=false, offWhy='', started=false, busy=false, again=false, timer=null, lastPull=0, pushedFirst=false;
   try{ window.__SYNC_URL=URL0; }catch(e){}
@@ -4650,7 +4669,7 @@ render();
       fetch(url+'/me',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:ses.token,u:ses.u})})
         .then(function(r){ return r.json().then(function(d){ return {s:r.status,d:d}; }); })
         .then(function(x){
-          if(x.s===401){ var __e=(x.d&&x.d.error)||''; lockOut((__e==='noaccount'||__e==='closed')?'الحساب دا اتقفل. كلم الدعم.':'انتهت الجلسة. ادخل تاني.'); return; }
+          if(x.s===401){ var __e=(x.d&&x.d.error)||''; lockOut(__e==='closed'?'الحساب موقوف، كلم صاحب البرنامج':(__e==='noaccount'?'الحساب دا اتقفل. كلم الدعم.':'انتهت الجلسة. ادخل تاني.')); return; }
           var d=x.d;
           if(!d || !d.ok) return;
           var adm=!!d.admin;
@@ -4733,7 +4752,7 @@ render();
         } else {
           lok.textContent='';
           if(d && d.error==='noaccount') lerr.textContent='الحساب ده مش موجود. كلم اللي بيدير البرنامج يعملهولك.';
-          else if(d && d.error==='closed') lerr.textContent='الحساب دا اتقفل. كلم الدعم.';
+          else if(d && d.error==='closed') lerr.textContent='الحساب موقوف، كلم صاحب البرنامج';
           else if(d && d.error==='wrong') lerr.textContent='الاسم أو كلمة المرور مش صح';
           else lerr.textContent='مش قادر أدخل، اتأكد من النت وجرب تاني';
         }
