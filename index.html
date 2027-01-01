@@ -5,7 +5,7 @@
 <script>
 /* حارس النسخة: قبل أي حاجة تترسم، بنتأكد من نسخة السيرفر. نسخة قديمة مايشتغلش خالص */
 (function(){
-  var V='v1.7.1';
+  var V='v1.7.2';
   var GK='elwazna.verGuard';
   var guarded=false; try{ guarded=sessionStorage.getItem(GK)==='1'; }catch(e){}
   var st=null;
@@ -532,7 +532,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.7.1</span>
+    <span class="vertag" id="verTag">v1.7.2</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -4288,7 +4288,7 @@ render();
 (function(){
   /* ===== المزامنة اختيارية بالكامل: لو أي حاجة مش متاحة أو حصل أي خطأ،
      البرنامج بيفضل شغال على بيانات الجهاز ومفيش أي حاجة بتوقف الفتح ===== */
-  var APPVER='v1.7.1';
+  var APPVER='v1.7.2';
   var URL0=(window.__SYNC_URL_TEST||'https://elwazna-api.titanium92.workers.dev');
   var off=false, offWhy='', started=false, busy=false, again=false, timer=null, lastPull=0, pushedFirst=false;
   try{ window.__SYNC_URL=URL0; }catch(e){}
@@ -4610,6 +4610,39 @@ render();
   window.__acctLock=function(msg){ lockOut(msg); };
   var ses=readSes();
   var needAct=needYearCode();   /* مفيش كود لسنة السنة دي = مفيش دخول، حتى لو فيه جلسة محفوظة على الجهاز */
+  /* ===== فحص التفعيل مع السيرفر: القفل بس لما السيرفر يقول «الكود غلط» صريح ===== */
+  var VTSK='elwazna.actv', VDAYS=14, actBad=false;
+  function actTok(){ var a=readAct(); return (a&&a.token)?String(a.token):''; }
+  function verifiedFresh(){
+    try{
+      var v=JSON.parse(localStorage.getItem(VTSK)||'null');
+      var tok=actTok();
+      if(!v||!v.at||!v.tok||!tok) return false;
+      if(String(v.tok)!==tok) return false;                     /* التوكن اتغير = لازم فحص جديد */
+      return (Date.now()-Number(v.at)) < VDAYS*24*60*60*1000;
+    }catch(e){ return false; }
+  }
+  function markVerified(){ try{ localStorage.setItem(VTSK, JSON.stringify({tok:actTok(), at:Date.now()})); }catch(e){} }
+  function clearActAll(){ try{ localStorage.removeItem(ACK); localStorage.removeItem(VTSK); }catch(e){} }
+  function hidePage(){ try{ document.documentElement.style.visibility='hidden'; }catch(e){} }
+  function showPage(){ try{ document.documentElement.style.visibility=''; }catch(e){} }
+  function verifyAct(done){
+    var finished=false, timer=null;
+    function go(res){ if(finished) return; finished=true; try{ clearTimeout(timer); }catch(e){} try{ done(res); }catch(e){ showPage(); } }
+    try{ timer=setTimeout(function(){ go('unknown'); }, 6000); }catch(e){}   /* مفيش رد: منقفلش الجهاز */
+    try{
+      fetch(actUrl+'/verify?k='+encodeURIComponent(dev)+'&t='+encodeURIComponent(actTok()),{cache:'no-store'})
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          if(d && d.ok===true){ markVerified(); go('ok'); return; }
+          if(d && d.ok===false){ clearActAll(); go('bad'); return; }
+          go('unknown');
+        })
+        .catch(function(){ go('unknown'); });          /* شبكة/تايم أوت/رد غامض: نكمّل عادي */
+    }catch(e){ go('unknown'); }
+  }
+  function start(){
+  try{
   if(!needAct && ses && ses.token){
     unlock(); defineAcct();
     /* نسأل السيرفر: الحساب لسه موجود؟ لو اتحذف أو الجلسة اتلغت نقفل على طول */
@@ -4648,7 +4681,9 @@ render();
   }
   var btn=document.getElementById('actBtn'), inp=document.getElementById('actInput');
   var err=document.getElementById('actErr'), okEl=document.getElementById('actOk');
-  if(document.getElementById('lockMsg')) document.getElementById('lockMsg').textContent = (needAct && (actYear()>0 || ses))
+  if(document.getElementById('lockMsg')) document.getElementById('lockMsg').textContent = actBad
+    ? 'التفعيل مش مقبول على الجهاز دا — ادخل كود سنة '+curYear()
+    : (needAct && (actYear()>0 || ses))
     ? 'انتهى كود التفعيل — ادخل كود سنة '+curYear()+' الجديد'
     : 'أول مرة على الجهاز دا — ادخل كود التفعيل لسنة '+curYear();
   function tryAct(){
@@ -4660,6 +4695,7 @@ render();
       .then(function(d){
         if(d && d.ok && d.token){
           try{ localStorage.setItem(ACK, JSON.stringify({y:d.year||curYear(),token:d.token})); }catch(e){}
+          markVerified();   /* الكود اتأكد من السيرفر دلوقتي: مفيش داعي لفحص تاني في الفتحة الجاية */
           okEl.textContent='تم تفعيل الجهاز';
           setTimeout(function(){
             okEl.textContent='';
@@ -4727,6 +4763,11 @@ render();
   };
   }
   defineAcct();
+  } finally { showPage(); }
+  }
+  if(needAct){ start(); }
+  else if(verifiedFresh()){ start(); }
+  else { hidePage(); verifyAct(function(res){ if(res==='bad'){ actBad=true; needAct=true; } start(); }); }
 })();
 </script>
 <script>
