@@ -2,6 +2,59 @@
 <html lang="ar-EG" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>
+/* حارس النسخة: قبل أي حاجة تترسم، بنتأكد من نسخة السيرفر. نسخة قديمة مايشتغلش خالص */
+(function(){
+  var V='v1.7.1';
+  var GK='elwazna.verGuard';
+  var guarded=false; try{ guarded=sessionStorage.getItem(GK)==='1'; }catch(e){}
+  var st=null;
+  try{
+    st=document.createElement('style'); st.id='verGuardHide';
+    st.textContent='html{visibility:hidden !important}';
+    (document.head||document.documentElement).appendChild(st);
+  }catch(e){}
+  var settled=false;
+  function reveal(){
+    if(settled) return; settled=true;
+    try{ if(st&&st.parentNode) st.parentNode.removeChild(st); else if(st) st.textContent=''; }catch(e){}
+  }
+  function updateNow(){
+    if(settled) return; settled=true;
+    try{ sessionStorage.setItem(GK,'1'); }catch(e){}
+    var jobs=[];
+    try{
+      if(window.caches&&caches.keys) jobs.push(caches.keys().then(function(ks){
+        return Promise.all(ks.map(function(k){ return caches.delete(k).catch(function(){}); }));
+      }).catch(function(){}));
+    }catch(e){}
+    try{
+      if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+        for(var i=0;i<rs.length;i++){ try{ rs[i].unregister(); }catch(e){} }
+      }).catch(function(){}));
+    }catch(e){}
+    var go=function(){ try{ location.reload(); }catch(e){} };
+    if(!jobs.length){ go(); return; }
+    try{ Promise.all(jobs).then(go, go); }catch(e){ go(); }
+    setTimeout(go, 1200);   /* لو التنضيف اتعلّق منستناش أكتر من كده */
+  }
+  try{
+    if(!window.fetch){ reveal(); return; }
+    fetch('version.json?ts='+Date.now(),{cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(d && d.v && d.v!==V){
+          if(guarded){ reveal(); return; }   /* اتحدّثنا مرة في الجلسة دي خلاص — مفيش لوب */
+          updateNow(); return;
+        }
+        try{ sessionStorage.removeItem(GK); }catch(e){}
+        reveal();
+      })
+      .catch(function(){ reveal(); });   /* مفيش نت أو رد غلط: البرنامج يفتح عادي */
+  }catch(e){ reveal(); }
+  setTimeout(reveal, 2500);   /* سقف أمان: مفيش شاشة فاضية أكتر من كده */
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1B6B4A">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -442,50 +495,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
 .btn.danger{background:linear-gradient(180deg,#e2453a,#a81f1a);color:#fff;border:1px solid #8d1a15}
 
 </style>
-<script>
-/* النسخة المنزّلة بتقارن نفسها بالسيرفر. لو قديمة: تنضّف الكاش وتعمل تحديث واحد بس (مفيش لوب) */
-(function(){
-  var V='v1.7.0', done=false;
-  function bar(msg){ try{
-    var d=document.createElement('div');
-    d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7A5200;color:#fff;font:600 14px/1.6 Tahoma,Arial,sans-serif;padding:10px 14px;text-align:center';
-    d.textContent=msg; document.body.appendChild(d);
-  }catch(e){} }
-  function reloadOnce(){
-    if(done) return; done=true;
-    setTimeout(function(){ try{ location.reload(true); }catch(e){ try{ location.reload(); }catch(e2){} } }, 250);
-  }
-  try{
-    if(!window.XMLHttpRequest) return;
-    var tries=0, msg='';
-    try{ tries=parseInt(sessionStorage.getItem('elwazna.verR')||'0',10)||0; msg=sessionStorage.getItem('elwazna.verMsg')||''; }catch(e){}
-    if(msg){ try{ if(document.body) bar(msg); else window.addEventListener('load', function(){ bar(msg); }); }catch(e){} }
-    var x=new XMLHttpRequest();
-    x.open('GET','version.json?_='+(new Date().getTime()),true);
-    try{ x.timeout=12000; }catch(e){}
-    x.onreadystatechange=function(){
-      if(x.readyState!==4) return;
-      var d=null; try{ d=JSON.parse(x.responseText); }catch(e){ d=null; }
-      if(!d || !d.v || d.v===V) return;
-      if(tries>=1){
-        try{ sessionStorage.setItem('elwazna.verMsg','في نسخة أحدث ('+d.v+'). اقفل البرنامج وافتحه تاني عشان تتحمّل.'); }catch(e){}
-        return;
-      }
-      try{ sessionStorage.setItem('elwazna.verR','1'); }catch(e){}
-      try{
-        if(window.caches && caches.keys && window.Promise){
-          caches.keys().then(function(ks){ for(var i=0;i<ks.length;i++){ try{ caches.delete(ks[i]); }catch(e){} } }).then(reloadOnce, reloadOnce);
-        }
-        if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations && window.Promise){
-          navigator.serviceWorker.getRegistrations().then(function(rs){ for(var i=0;i<rs.length;i++){ try{ rs[i].unregister(); }catch(e){} } }, function(){});
-        }
-      }catch(e){}
-      setTimeout(reloadOnce, 1500);
-    };
-    x.send(null);
-  }catch(e){}
-})();
-</script>
+
 </head>
 <body><body>
 <div id="splash" style="position:fixed;inset:0;z-index:99998;background:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .45s ease">
@@ -522,7 +532,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.7.0</span>
+    <span class="vertag" id="verTag">v1.7.1</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -4278,7 +4288,7 @@ render();
 (function(){
   /* ===== المزامنة اختيارية بالكامل: لو أي حاجة مش متاحة أو حصل أي خطأ،
      البرنامج بيفضل شغال على بيانات الجهاز ومفيش أي حاجة بتوقف الفتح ===== */
-  var APPVER='v1.7.0';
+  var APPVER='v1.7.1';
   var URL0=(window.__SYNC_URL_TEST||'https://elwazna-api.titanium92.workers.dev');
   var off=false, offWhy='', started=false, busy=false, again=false, timer=null, lastPull=0, pushedFirst=false;
   try{ window.__SYNC_URL=URL0; }catch(e){}
