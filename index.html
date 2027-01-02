@@ -5,7 +5,7 @@
 <script>
 /* حارس النسخة: قبل أي حاجة تترسم، بنتأكد من نسخة السيرفر. نسخة قديمة مايشتغلش خالص */
 (function(){
-  var V='v1.7.5';
+  var V='v1.7.6';
   var GK='elwazna.verGuard';
   var guarded=false; try{ guarded=sessionStorage.getItem(GK)==='1'; }catch(e){}
   var st=null;
@@ -539,7 +539,7 @@ label.f{color:#0c2f6b;font-size:14px;font-weight:800;letter-spacing:.1px}
   <header class="topbar" id="topbar">
     <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">‹</button>
     <div class="brand"><b id="brandName">الوزنة</b><span id="brandSub">حساب الحمل والفلوس</span></div>
-    <span class="vertag" id="verTag">v1.7.5</span>
+    <span class="vertag" id="verTag">v1.7.6</span>
     <button class="iconbtn" id="refreshBtn" aria-label="تحديث البرنامج" title="تحديث">↻</button>
     <button class="iconbtn" id="manageBtn" aria-label="إدارة المجموعات">☰</button>
   </header>
@@ -2291,7 +2291,8 @@ function acctTok(){ try{ var x=JSON.parse(localStorage.getItem('elwazna.ses')||'
 function viewAccounts(){
   if(!isAdm()) return '';
   setTop({title:'الحسابات', sub:'قائمة الحسابات ونسخ البيانات', back:true, noMenu:true});
-  var h='<div class="hint" style="margin:0 0 12px">شاشة الدعم: كل الحسابات اللي على السيرفر، ومن هنا تنزّل نسخة بيانات أي حساب، أو تحذف حساب خلاص مش محتاجه. الحساب العادي مش بيشوف الشاشة دي.</div>'+
+  var h='<div class="hint" style="margin:0 0 12px">شاشة الدعم: كل الحسابات اللي على السيرفر، ومن هنا تعمل حساب جديد، أو تنزّل نسخة بيانات أي حساب، أو تحذف حساب خلاص مش محتاجه. الحساب العادي مش بيشوف الشاشة دي.</div>'+
+    '<button class="btn primary" data-act="accs-add" style="width:100%;margin-bottom:10px">إضافة حساب</button>'+
     '<div id="acctList" class="card" style="padding:14px"><div class="muted">بيحمّل…</div></div>'+
     '<button class="btn ghost" data-act="accs-reload" style="width:100%;margin-top:12px">حدّث القائمة</button>';
   setBar('');
@@ -2322,6 +2323,35 @@ function accsLoad(){
       el.innerHTML='<div class="muted" style="font-size:13px;margin-bottom:6px">'+num(d.count)+' حساب</div>'+rows;
     })
     .catch(function(){ el.innerHTML='<div class="muted">مفيش نت</div>'; });
+}
+function accsAdd(){
+  openSheet('<h3>إضافة حساب</h3><p>اكتب اسم المستخدم وكلمة المرور وسلّمهم للعميل.</p>'+
+    '<label class="f" for="au1">اسم المستخدم</label><input class="inp" id="au1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="مثال: elwazna-client">'+
+    '<label class="f" for="ap1">كلمة المرور</label><input class="inp" id="ap1" type="password" autocomplete="new-password" placeholder="4 حروف على الأقل">'+
+    '<div class="hint" id="amsg" style="min-height:18px"></div>'+
+    '<button class="btn primary" data-act="accs-add-save" style="margin-top:4px">اعمل الحساب</button>'+
+    '<button class="btn ghost" data-act="close-sheet" style="margin-top:10px">إلغاء</button>');
+}
+function accsAddSave(){
+  var u=(document.getElementById('au1').value||'').trim().toLowerCase();
+  var p=document.getElementById('ap1').value||'';
+  var msg=document.getElementById('amsg');
+  if(u.length<3){ msg.textContent='اسم المستخدم قصير'; return; }
+  if(p.length<4){ msg.textContent='كلمة المرور قصيرة'; return; }
+  msg.textContent='بيتعمل...';
+  var A=window.__acct;
+  var pr=(A&&A.create)?A.create(u,p):Promise.resolve({ok:false});
+  pr.then(function(d){
+    if(d&&d.ok){
+      closeSheet(); toast('تم عمل الحساب: '+d.u);
+      if(location.hash==='#/accounts') accsLoad();
+    }
+    else if(d&&d.error==='taken'){ msg.textContent='الاسم ده مستخدم خلاص، اختار اسم تاني'; }
+    else if(d&&d.error==='denied'){ msg.textContent='الحساب ده مش مسموح له يعمل حسابات'; }
+    else if(d&&d.error==='auth'){ msg.textContent='الجلسة انتهت — اعمل خروج وادخل تاني'; }
+    else if(d&&d.error==='short'){ msg.textContent='الاسم أو كلمة المرور قصيرين'; }
+    else { msg.textContent='مش قادر أعمل الحساب ('+((d&&d.error)||'مفيش رد')+')'; }
+  }).catch(function(){ msg.textContent='مفيش نت'; });
 }
 function accsSuspend(u,on){
   var url=window.__SYNC_URL||'https://elwazna-api.titanium92.workers.dev';
@@ -4162,6 +4192,8 @@ document.addEventListener('click',function(ev){
     else if(act==='open-backup'){ go('#/backup'); }
     else if(act==='open-accounts'){ go('#/accounts'); }
     else if(act==='accs-reload'){ accsLoad(); }
+    else if(act==='accs-add'){ accsAdd(); }
+    else if(act==='accs-add-save'){ accsAddSave(); }
     else if(act==='accs-dl'){ accsDownload(el.getAttribute('data-u')); }
     else if(act==='accs-del'){ accsDelete(el.getAttribute('data-u')); }
     else if(act==='accs-suspend'){ accsSuspend(el.getAttribute('data-u'), el.getAttribute('data-on')==='1'); }
